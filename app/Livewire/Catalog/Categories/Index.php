@@ -3,9 +3,14 @@
 namespace App\Livewire\Catalog\Categories;
 
 use App\Domain\Catalog\Models\ItemCategory;
+use App\Domain\Catalog\Services\CatalogImportService;
 use App\Domain\Catalog\Services\CatalogService;
 use App\DTOs\Catalog\CategoryData;
+use App\Exports\Catalog\CatalogImportTemplateExport;
+use App\Imports\Catalog\CategoryImport;
 use App\Livewire\Concerns\HandlesDomainActions;
+use App\Livewire\Concerns\ImportsCatalogSpreadsheets;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -17,7 +22,7 @@ use Livewire\WithPagination;
 #[Title('Item Categories')]
 class Index extends Component
 {
-    use HandlesDomainActions, WithPagination;
+    use HandlesDomainActions, ImportsCatalogSpreadsheets, WithPagination;
 
     public string $search = '';
 
@@ -66,6 +71,46 @@ class Index extends Component
         $this->authorize('create', ItemCategory::class);
         $this->resetForm();
         $this->showForm = true;
+    }
+
+    public function openImport(): void
+    {
+        $this->authorize('create', ItemCategory::class);
+        $this->resetImport();
+        $this->showImportModal = true;
+    }
+
+    public function importCategories(CatalogImportService $service): void
+    {
+        $this->authorize('create', ItemCategory::class);
+        $this->validateUpload();
+
+        try {
+            $result = $service->importCategories($this->uploadedRows(new CategoryImport));
+
+            $this->recordImport($result, 'categories');
+
+            if ($result->created > 0) {
+                $this->resetPage();
+            }
+        } catch (DomainException $exception) {
+            $this->error($exception->getMessage());
+        }
+    }
+
+    /**
+     * @return mixed
+     */
+    public function downloadTemplate(string $format)
+    {
+        $this->authorize('create', ItemCategory::class);
+        abort_unless(in_array($format, ['xlsx', 'csv'], true), 404);
+
+        return $this->templateDownload(
+            CatalogImportTemplateExport::categories(),
+            $format,
+            "item-categories-template.{$format}",
+        );
     }
 
     public function openEdit(int $categoryId): void

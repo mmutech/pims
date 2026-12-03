@@ -123,7 +123,7 @@ Detail screen (`warehouse.warehouses.show`): header summary; tabs:
 
 ### 4.7 Item Categories
 
-Tree-aware list (parent name), code, name, tracking defaults (batch/serial/inspection), active. Form includes parent select (prevent self/descendant), defaults.
+Tree-aware list (parent name), code, name, tracking defaults (batch/serial/inspection), active. Form includes parent select (prevent self/descendant), defaults. The header also provides an **Upload categories** action (permission `create`) with XLSX/CSV template downloads. Import accepts `code`, `name`, `parent_code`, `description`, `track_batches`, `track_serials`, `requires_quality_inspection`, and `is_active`; parent codes may reference an existing category or another row in the same file, and existing codes are skipped.
 
 ### 4.8 Units of Measurement
 
@@ -133,7 +133,7 @@ Code, name, symbol, type, decimal places, active. Decimal places 0–6.
 
 List: code, name, category, tracking type, base UoM, reorder level, standard cost, active.
 Form sections: identity (code, name, category, brand, model, MPN, description), tracking (type, quality inspection, shelf life), stocking (base UoM, min/max/reorder, standard cost, valuation), specifications (repeatable attribute/value/UoM), units (additional UoM + conversion factor), batches/serials summary.
-Validation: max ≥ min; reorder ≥ 0; standard cost ≥ 0; conversion > 0; tracking requirements consistent with category defaults.
+Validation: max ≥ min; reorder ≥ 0; standard cost ≥ 0; conversion > 0; tracking requirements consistent with category defaults. The header provides an **Upload items** action (permission `create`) with XLSX/CSV template downloads; imported rows resolve `category_code` and `base_unit_code` against existing master data, normalize decimals to the configured scale, skip existing item codes, and report invalid rows without stopping the rest of the file.
 
 ### 4.10 Suppliers
 
@@ -350,18 +350,19 @@ The sidebar shows an **Inventory Control** group — Stock Adjustments, Stock Co
 
 - Index: debounced search over number, reason, and reason code; status and type filters; columns for number, type, warehouse, reason code, value, line count, and status; row actions open the document or delete a draft.
 - Create/Edit: warehouse, adjustment type, reason code, and reason header plus repeatable line rows (item, unit, quantity, unit cost, batch, line note). Quantities are entered as positive values and the adjustment type sets the direction.
-- Detail: document summary (type, reason, warehouse, total value, linked stock count, creator, approval/posting actors, cancellation and reversal links), approval panel (status, requested date, link to the approval request, or a threshold explanation), an SoD explainer, and the signed adjustment lines.
+- Detail: document summary (type, reason, warehouse, total value, linked stock count, creator, approval/posting actors, cancellation and reversal links), approval panel (status, requested date, link to the approval request, or a threshold explanation), an inline Approve action for assigned approvers, an SoD explainer, and the signed adjustment lines.
 - Actions: Submit, Post, Reverse (modal with reason), Cancel (modal with reason), Delete (drafts only), Edit (drafts only). Reversal creates a new equal and opposite document; the reversal list links to it.
-- Below-threshold adjustments can be posted directly; at/above the threshold the document must be approved first.
+- Below-threshold adjustments can be posted directly. At/above the threshold, a human workflow approval automatically posts the adjustment as the approver; system approvals without a human actor remain manually postable.
 
 ### 4E.2 Stock Counts (`/stocktaking/counts`)
 
 - Index: debounced search over number and scope, status and type filters; columns for number, type, warehouse, scope, snapshot time, line/variance counts, and status; actions open or delete a draft.
-- Create/Edit: warehouse, count type, quantity/value tolerances, scope description, and OR-combined scope rows (location, category, item, include zero balances). A blank scope covers the whole warehouse. Editing is draft-only.
-- Detail: summary (type, warehouse, snapshot, scheduler, tolerances, completion/cancellation), scope badges, reconciliation panel, and the count-lines table.
+- Create/Edit: warehouse, count type, quantity/value tolerances, scope description, and OR-combined scope rows (location, category, item, include zero balances). The warehouse list includes every active warehouse the user may access (all active warehouses for global users); editing keeps the current warehouse selectable even if it has since been deactivated. On create, **All warehouses** fans out into one draft count per accessible active warehouse so each count, its adjustments, and its reconciliation stay warehouse-specific; location scopes are unavailable in that mode because a location belongs to a single warehouse. A blank scope covers the whole warehouse. **Include zero balances** also adds in-scope active catalog items that have no balance row yet, at expected quantity zero, so an opening-balance count can be started on an empty warehouse. Editing is draft-only.
+- Detail: summary (type, warehouse, snapshot, scheduler, tolerances, completion/cancellation), scope badges, reconciliation panel, searchable/paginated count lines, and count-level actions to approve assigned pending adjustments or post authorized approved adjustments. Approval remains routed through each adjustment's workflow; batch failures are reported per document.
 - Blind counts display a callout and hide system quantity/variance columns while the status is `counting`.
 - Count line actions open a recount modal. Bulk "Record counts" opens a modal with one quantity and note field per line; blank lines are skipped.
-- Actions: Start (snapshot), Record counts, Create adjustments (one per open variance), Complete (requires a posted reconciliation), Cancel, Delete (drafts only), Edit (drafts only).
+- **Upload counts** (permission `count`) opens a modal with XLSX/CSV template downloads. Templates prefill `item_code`, `batch_number`, `counted_quantity`, and `notes`; the count line is resolved automatically from the item code and optional batch. Blank quantities are skipped, and invalid or unmatched rows are reported per line while valid rows are still recorded.
+- Actions: Start (snapshot), Record counts, Upload counts, Create adjustments (one per open variance), Complete (requires a posted reconciliation), Cancel, Delete (drafts only), Edit (drafts only).
 - Variance analysis table shows type, quantity, value, tolerance breach, resolution, and the linked adjustment. Count adjustments table lists generated adjustments and their statuses.
 - Reconciliation panel shows snapshot/movements/adjustments/ledger/difference, and offers Prepare/Recalculate, Approve, and Post depending on state and permission.
 

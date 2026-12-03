@@ -84,8 +84,9 @@ Phase 6 details:
 Phase 7 details:
 
 - `StockAdjustment` implements `Approvable`; `approvalDocumentType()` returns `stock_adjustment` and `approvalAttributes()` exposes `amount` (`total_value`), document number, creator/editor, warehouse, reason code, adjustment type, linked `stock_count_id`, and priority.
-- Approval is conditional on value, not document type: `StockAdjustmentService::submit()` raises a request only when `total_value >= config('inventory.adjustment_approval_threshold')`. Below the threshold the adjustment may be posted directly. A threshold of `0` auto-approves every adjustment.
-- `onApprovalStatusChanged()` maps `approved → approved` (recording `approved_at`/`approved_by` from the last approving action), and sends rejected/returned/expired back to `draft` and cancelled to `cancelled`.
+- Approval is conditional on value, not document type: `StockAdjustmentService::submit()` raises a request only when `total_value >= config('inventory.adjustment_approval_threshold')`. Below-threshold adjustments may be posted directly. A threshold of `0` auto-approves every adjustment.
+- A successful human workflow approval records `approved_at`/`approved_by` and automatically posts the adjustment as the approver within the approval transaction. System approvals without a human actor remain manually postable.
+- `onApprovalStatusChanged()` sends rejected/returned/expired adjustments back to `draft` and cancelled adjustments to `cancelled`.
 - Self-approval is blocked by the flow's `prevent_self_approval`; the service additionally enforces that the creator cannot post their own adjustment even when no approval flow is configured.
 - `StockCount` carries an `approval_request_id` column for future count-level approval, but counts themselves are not currently routed through the approval engine. Reconciliation uses the same direct approval pattern (`prepared_by ≠ approved_by`) and is not a configured flow.
 

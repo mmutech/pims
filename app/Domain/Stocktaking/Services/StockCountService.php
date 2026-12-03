@@ -3,7 +3,9 @@
 namespace App\Domain\Stocktaking\Services;
 
 use App\Domain\Administration\Services\DocumentSequenceService;
+use App\Domain\Catalog\Models\Item;
 use App\Domain\Inventory\Models\InventoryBalance;
+use App\Domain\Inventory\Models\StockDimension;
 use App\Domain\Stocktaking\Models\StockAdjustment;
 use App\Domain\Stocktaking\Models\StockCount;
 use App\Domain\Stocktaking\Models\StockCountItem;
@@ -155,20 +157,18 @@ class StockCountService
                 }))
                 ->get();
 
-            if ($balances->isEmpty()) {
-                throw new DomainException('No inventory balances match the count scope.');
+            $rows = $this->snapshotRows($count, $scopes, $includeZero, $balances);
+
+            if ($rows === []) {
+                throw new DomainException($includeZero
+                    ? 'No inventory balances or active catalog items match the count scope.'
+                    : 'No inventory balances match the count scope. Receive or adjust stock into this warehouse first, or enable Include zero balances to count catalog items at zero.');
             }
 
-            foreach ($balances as $balance) {
+            foreach ($rows as $row) {
                 StockCountItem::create([
                     'stock_count_id' => $count->id,
-                    'item_id' => $balance->item_id,
-                    'stock_dimension_id' => $balance->stock_dimension_id,
-                    'batch_id' => $balance->batch_id,
-                    'system_quantity' => $balance->on_hand_quantity,
-                    'system_unit_cost' => $balance->average_unit_cost,
-                    'system_value' => $balance->total_value,
-                    'is_recount' => false,
+                    ...$row,
                 ]);
             }
 
@@ -182,7 +182,7 @@ class StockCountService
             activity('stocktaking')
                 ->causedBy($actor)
                 ->performedOn($count)
-                ->withProperties(['items' => $balances->count()])
+                ->withProperties(['items' => count($rows)])
                 ->log('stock count started and snapshot captured');
 
             return $count->refresh()->load('items');
@@ -654,6 +654,109 @@ class StockCountService
                 });
             }
         });
+    }
+
+    /**
+     * Build snapshot lines from balances plus, when requested, catalog items
+     * that have no balance yet (their expected quantity is zero).
+     *
+     * @param  Collection<int, StockCountScope>  $scopes
+     * @param  Collection<int, InventoryBalance>  $balances
+     * @return list<array<string, mixed>>
+     */
+    private function snapshotRows(
+        StockCount $count,
+        Collection $scopes,
+        bool $includeZero,
+        Collection $balances,
+    ): array {
+        $rows = $balances->map(fn (InventoryBalance $balance): array => [
+            'item_id' => $balance->item_id,
+            'stock_dimension_id' => $balance->stock_dimension_id,
+            'batch_id' => $balance->batch_id,
+            'serial_number_id' => null,
+            'system_quantity' => $balance->on_hand_quantity,
+            'system_unit_cost' => $balance->average_unit_cost,
+            'system_value' => $balance->total_value,
+            'is_recount' => false,
+        ])->all();
+
+        if (! $includeZero) {
+            return $rows;
+        }
+
+        foreach ($this->zeroBalanceTargets($count, $scopes, $balances->pluck('item_id')->all()) as $target) {
+            $rows[] = [
+                'item_id' => $target['item_id'],
+                'stock_dimension_id' => $target['stock_dimension_id'],
+                'batch_id' => null,
+                'serial_number_id' => null,
+                'system_quantity' => '0.0000',
+                'system_unit_cost' => $target['system_unit_cost'],
+                'system_value' => '0.00',
+                'is_recount' => false,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Active catalog items in scope that have no balance line yet. They are
+     * placed on the scope location dimension when one is given, otherwise on
+     * the warehouse-level dimension.
+     *
+     * @param  Collection<int, StockCountScope>  $scopes
+     * @param  list<int>  $excludeItemIds
+     * @return list<array{item_id: int, stock_dimension_id: int, system_unit_cost: string}>
+     */
+    private function zeroBalanceTargets(StockCount $count, Collection $scopes, array $excludeItemIds): array
+    {
+        $defaultDimensionId = StockDimension::resolve($count->warehouse_id)->id;
+        $scopeRows = $scopes->isEmpty() ? [null] : $scopes->all();
+        $seen = [];
+
+        foreach ($excludeItemIds as $itemId) {
+            $seen[(int) $itemId] = true;
+        }
+
+        $targets = [];
+
+        foreach ($scopeRows as $scope) {
+            $locationId = $scope?->warehouse_location_id;
+
+            $dimensionId = $locationId !== null
+                ? StockDimension::resolve($count->warehouse_id, $locationId)->id
+                : $defaultDimensionId;
+
+            $items = Item::query()
+                ->where('is_active', true)
+                ->when(
+                    $scope?->item_category_id !== null,
+                    fn (Builder $query) => $query->where('category_id', $scope->item_category_id),
+                )
+                ->when(
+                    $scope?->item_id !== null,
+                    fn (Builder $query) => $query->whereKey($scope->item_id),
+                )
+                ->orderBy('name')
+                ->get(['id', 'standard_cost']);
+
+            foreach ($items as $item) {
+                if (isset($seen[$item->id])) {
+                    continue;
+                }
+
+                $seen[$item->id] = true;
+                $targets[] = [
+                    'item_id' => $item->id,
+                    'stock_dimension_id' => $dimensionId,
+                    'system_unit_cost' => Decimal::normalize($item->standard_cost ?? '0', Decimal::COST_SCALE),
+                ];
+            }
+        }
+
+        return $targets;
     }
 
     private function unitCost(StockCountItem $item): string

@@ -59,8 +59,16 @@ Demand ──► Purchase Requisition ──► Approval ──► RFQ ──►
 
 - A user cannot approve a document they created when the approval flow sets `prevent_self_approval`.
 - Warehouse access grants are issued by a user with `warehouse.access.manage`, not by the grantee.
-- Stock adjustments and reversals require an approver distinct from the poster (Phase 7).
+- A human workflow approval automatically posts a thresholded stock adjustment as the approver; the creator cannot approve/post their own adjustment (Phase 7).
 - Supplier approval requires `supplier.suppliers.approve`; the creator cannot approve their own supplier when SoD is enabled.
+
+### 2.4 Catalogue master data
+
+1. **Create** — Authorized users maintain item categories and items manually or by uploading an XLSX/CSV file from the catalog list screens; downloadable templates document the expected headings.
+2. **Import rules** — Imports create new records only. Existing codes (including soft-deleted records) are skipped and reported as duplicates; each remaining row is validated independently so one bad row does not stop the file.
+3. **References** — Category `parent_code` values may target an existing category or another row in the same upload, resolved over multiple passes to allow any row order. Item `category_code` and `base_unit_code` must already exist.
+4. **Precision and enums** — Quantities and costs are normalized to fixed decimal scales through the shared decimal helper; tracking type, valuation method, and boolean columns accept documented aliases and reject unknown values.
+5. **Domain path** — Every created record still passes through `CatalogService`, so manual entry and import share the same validation and audit behavior. Codes remain uppercase, unique, and immutable.
 
 ## 3. Supplier management
 
@@ -318,22 +326,23 @@ rejected status is reserved for a failed/refused return decision
 - Reasons: damage, theft, obsolescence, count correction, reclassification, opening balance, system correction (`AdjustmentReason`).
 - Posting writes `adjustment_in` or `adjustment_out` ledger entries through `InventoryPostingService`; no service writes balances directly.
 - Negative stock is never allowed; an outbound adjustment beyond available stock is rejected by the posting engine.
-- Adjustments at or above `inventory.adjustment_approval_threshold` require approval by a user other than the creator. A threshold of `0` auto-approves every adjustment, and a below-threshold adjustment may be posted directly.
+- Adjustments at or above `inventory.adjustment_approval_threshold` require approval by a user other than the creator. A successful human workflow approval automatically posts the adjustment as that approver. System approvals without a human actor and below-threshold adjustments remain manually postable; a threshold of `0` auto-approves every adjustment.
 - Posted adjustments are immutable. Reversal creates a new equal and opposite adjustment (`reversal_of_id`) with its own document number; the original is marked `reversed`.
 - Every adjustment is reported and reconciled to the ledger.
 
 ### 9.1 Implemented state machine (Phase 7)
 
 ```
-draft ──submit──▶ pending_approval ──approve──▶ approved ──post──▶ posted ──reverse──▶ reversed
-  │                     │                          │
-  │                     ├──reject/return──▶ draft  └──cancel──▶ cancelled
-  └──post (below threshold)──▶ posted
+draft ──submit──▶ pending_approval ──human approve + auto-post──▶ posted ──reverse──▶ reversed
+  │                     │
+  │                     ├──reject/return──▶ draft
+  │                     └──system approval──▶ approved ──manual post──▶ posted
+  └──below-threshold manual post──▶ posted
   └──cancel──▶ cancelled
 ```
 
 - `StockAdjustmentService::create()` accepts signed line deltas, derives the direction, rejects mixed increase/decrease lines in one document, and computes `total_value`.
-- `submit()` raises an approval request only when the value meets the threshold; otherwise it marks the document approved-ready for direct posting.
+- `submit()` raises an approval request only when the value meets the threshold; otherwise it marks the document approved-ready for direct posting. A human workflow approval posts the adjustment in the approval transaction; system approvals without an actor remain manually postable.
 - `post()` enforces `posted_by ≠ created_by`; `reverse()` enforces `reversed_by ≠ original poster`.
 - `delete()` is limited to drafts; `cancel()` is limited to draft/pending/approved states and records `cancelled_at` + reason.
 - Adjustment lines linked to a count variance (`stock_count_item_id`) clear the variance resolution to `adjusted` when the adjustment posts.
@@ -343,12 +352,12 @@ draft ──submit──▶ pending_approval ──approve──▶ approved ─
 ### 10.1 Types
 
 - Full warehouse count, cycle count, and blind count (`CountType`).
-- Count can be scheduled or ad hoc; scope by warehouse, location, category, or item (`stock_count_scopes` rows combine with OR; a blank scope covers the whole warehouse).
+- Count can be scheduled or ad hoc; scope by warehouse, location, category, or item (`stock_count_scopes` rows combine with OR; a blank scope covers the whole warehouse). On the create screen, choosing **All warehouses** creates one draft count per accessible active warehouse; location scopes are not available in that mode because each location belongs to one warehouse.
 
 ### 10.2 Flow
 
-1. Count initiated. `StockCountService::start()` freezes on-hand quantities per item/dimension/batch/serial into `stock_count_items` and records `snapshot_at` plus `snapshot_ledger_id`.
-2. Counting proceeds physically; counters record quantities. Blind counts hide system quantities and variances while the status is `counting`.
+1. Count initiated. `StockCountService::start()` freezes on-hand quantities per item/dimension/batch/serial into `stock_count_items` and records `snapshot_at` plus `snapshot_ledger_id`. When a scope row has **Include zero balances** enabled, active catalog items in the same filter that have no balance yet are also snapshotted at expected quantity zero (on the scope location dimension, or the warehouse dimension when no location is given). This supports opening-balance and full physical counts on a warehouse that has never held stock.
+2. Counting proceeds physically; counters record quantities. Blind counts hide system quantities and variances while the status is `counting`. Counted quantities may also be uploaded from an XLSX/CSV count sheet; rows are matched to the count line by item code plus optional batch number, and each row is validated individually. Blank quantity rows are skipped, and valid rows go through the same `recordCount()` path as manual entry.
 3. Movements after initiation are tracked separately and applied to the snapshot during expected-quantity calculation. Expected quantity = snapshot quantity + net ledger movement with `id > snapshot_ledger_id`, **excluding adjustments created by the same count**.
 4. Recounts are recorded per line (`stock_count_recounts`) and recalculate the variance. The count stays in `recount` status.
 5. Variance analysis (`analyseVariances()`) classifies gain, loss, misplacement, or recording error, computes value, and flags tolerance breaches.
@@ -361,10 +370,12 @@ draft ──submit──▶ pending_approval ──approve──▶ approved ─
 - Counters cannot adjust stock directly; the adjust ability is separate from count/recount.
 - Blind count hides expected quantities until the count leaves `counting`.
 - Recounts are recorded with their own counter, timestamp, and number.
-- Adjustment approval is segregated from counting and posting.
+- Adjustment approval is segregated from count creation/counting; successful human workflow approval posts the adjustment as the approver.
 - Snapshot and subsequent movement windows are deterministic and auditable (`snapshot_ledger_id`).
 - The count's scheduler and any counter are barred from adjusting its variances (unless `workflow.override`).
 - The reconciliation preparer cannot approve their own statement.
+- Count uploads are validated row by row and can only target lines already in the count scope: every item code must match exactly one count line (using the batch number where supplied).
+- Count snapshots remain fixed at start; later inventory movements are accounted for through the ledger watermark.
 
 ### 10.4 Implemented state machine (Phase 7)
 

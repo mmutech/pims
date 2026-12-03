@@ -14,6 +14,7 @@ use App\Domain\Workflow\Services\ApprovalEngineService;
 use App\DTOs\Inventory\StockPostingData;
 use App\DTOs\Inventory\StockPostingLineData;
 use App\DTOs\Stocktaking\StockAdjustmentData;
+use App\DTOs\Stocktaking\StockAdjustmentBulkPostResult;
 use App\DTOs\Stocktaking\StockAdjustmentItemData;
 use App\Enums\AdjustmentReason;
 use App\Enums\AdjustmentStatus;
@@ -256,6 +257,43 @@ class StockAdjustmentService
     public function post(StockAdjustment $adjustment, User $actor): StockAdjustment
     {
         return $this->postDocument($adjustment, $actor, enforceSegregation: true);
+    }
+
+    /**
+     * Post several adjustments independently. A failure on one document is
+     * reported but does not prevent the others from posting.
+     *
+     * @param  list<int>  $adjustmentIds
+     */
+    public function postMany(array $adjustmentIds, User $actor): StockAdjustmentBulkPostResult
+    {
+        $ids = collect($adjustmentIds)
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $adjustments = StockAdjustment::query()
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->get();
+
+        $posted = [];
+        $errors = [];
+
+        foreach (array_diff($ids, $adjustments->pluck('id')->all()) as $missingId) {
+            $errors[] = "Adjustment #{$missingId} is no longer available.";
+        }
+
+        foreach ($adjustments as $adjustment) {
+            try {
+                $posted[] = $this->post($adjustment, $actor);
+            } catch (DomainException $exception) {
+                $errors[] = $adjustment->document_number.': '.$exception->getMessage();
+            }
+        }
+
+        return new StockAdjustmentBulkPostResult($posted, $errors);
     }
 
     public function reverse(StockAdjustment $adjustment, User $actor, string $reason): StockAdjustment

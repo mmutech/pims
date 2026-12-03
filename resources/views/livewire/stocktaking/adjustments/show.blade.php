@@ -112,6 +112,17 @@
                     <div class="flex justify-between"><span class="text-zinc-500 dark:text-zinc-400">Status</span><flux:badge size="sm">{{ $approval->status->label() }}</flux:badge></div>
                     <div class="flex justify-between"><span class="text-zinc-500 dark:text-zinc-400">Requested</span><span>{{ $approval->requested_at?->format('d M Y H:i') ?? '—' }}</span></div>
                     <flux:button class="w-full" icon="inbox" :href="route('approvals.show', $approval)" wire:navigate>Open approval</flux:button>
+                    @if ($canApprove)
+                        <flux:button
+                            class="w-full"
+                            variant="primary"
+                            icon="check"
+                            wire:click="approve"
+                            wire:confirm="Approve this adjustment? If this completes the workflow, it will post to stock automatically."
+                        >
+                            Approve
+                        </flux:button>
+                    @endif
                 @else
                     <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">
                         {{ $adjustment->requiresApproval()

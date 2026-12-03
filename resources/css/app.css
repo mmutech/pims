@@ -585,8 +585,7 @@
     text-align: center;
 }
 
-@media (prefers-color-scheme: dark) {
-    .auth-page {
+.dark .auth-page {
         --auth-canvas: #0c1218;
         --auth-surface: #121b28;
         --auth-ink: #e8eef7;
@@ -608,30 +607,29 @@
         color-scheme: dark;
     }
 
-    .auth-layout {
+    .dark .auth-layout {
         border-color: rgba(205, 232, 224, 0.07);
     }
 
-    .auth-submit {
+    .dark .auth-submit {
         background: #183454;
     }
 
-    .auth-submit:hover {
+    .dark .auth-submit:hover {
         background: #244a72;
     }
 
-    .auth-input {
+    .dark .auth-input {
         box-shadow: none;
     }
 
-    .auth-error {
+    .dark .auth-error {
         color: #ff9a90;
     }
 
-    .auth-eyebrow {
+    .dark .auth-eyebrow {
         color: var(--color-secondary-300);
     }
-}
 
 @media (max-width: 760px) {
     .auth-page {

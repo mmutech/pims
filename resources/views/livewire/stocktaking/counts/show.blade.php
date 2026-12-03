@@ -1,6 +1,6 @@
 <div class="space-y-6">
-    <x-page-header :title="$count->document_number" :description="$count->scope_description">
-        <x-slot name="actions">
+    <x-page-header title="Stock count" description="Review count progress, variances, adjustments, and reconciliation.">
+        <x-slot name="actions" class="flex flex-wrap items-center gap-2">
             <flux:button variant="ghost" icon="arrow-left" :href="route('stocktaking.counts.index')" wire:navigate>All counts</flux:button>
             @can('update', $count)
                 <flux:button icon="pencil-square" :href="route('stocktaking.counts.edit', $count)" wire:navigate>Edit</flux:button>
@@ -10,6 +10,7 @@
             @endcan
             @can('count', $count)
                 <flux:button variant="primary" icon="clipboard-document-check" wire:click="openCountModal">Record counts</flux:button>
+                <flux:button variant="ghost" icon="arrow-up-tray" wire:click="openUploadModal">Upload counts</flux:button>
             @endcan
             @can('adjust', $count)
                 <flux:button icon="adjustments-horizontal" wire:click="createAdjustments" wire:confirm="Create one adjustment per open variance?">Create adjustments</flux:button>
@@ -20,9 +21,9 @@
             @can('cancel', $count)
                 <flux:button variant="danger" icon="x-circle" wire:click="$set('showCancelModal', true)">Cancel</flux:button>
             @endcan
-            @can('delete', $count)
+            <!-- @can('delete', $count)
                 <flux:button variant="danger" icon="trash" wire:click="delete" wire:confirm="Delete this draft stock count?">Delete</flux:button>
-            @endcan
+            @endcan -->
         </x-slot>
     </x-page-header>
 
@@ -35,10 +36,16 @@
         </flux:callout>
     @endif
 
-    <div class="grid gap-6 lg:grid-cols-3">
-        <flux:card class="space-y-4 lg:col-span-2">
-            <div class="flex items-center justify-between">
-                <flux:heading>Count summary</flux:heading>
+    @php($countProgress = $lineTotal > 0 ? (int) round(($countedTotal / $lineTotal) * 100) : 0)
+
+    <section class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+        <div class="bg-gradient-to-r from-navy-950 via-navy-900 to-navy-800 px-6 py-6 text-white sm:px-8">
+            <div class="flex flex-wrap items-start justify-between gap-5">
+                <div class="min-w-0">
+                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-navy-200">Stock count</p>
+                    <h2 class="mt-2 truncate text-2xl font-semibold tracking-tight sm:text-3xl">{{ $count->document_number }}</h2>
+                    <p class="mt-2 max-w-3xl text-sm leading-6 text-navy-100">{{ $count->scope_description }}</p>
+                </div>
                 <flux:badge :color="match ($count->status) {
                     App\Enums\CountStatus::Draft => 'zinc',
                     App\Enums\CountStatus::Counting => 'blue',
@@ -48,6 +55,77 @@
                     App\Enums\CountStatus::Completed => 'green',
                     App\Enums\CountStatus::Cancelled => 'red',
                 }">{{ $count->status->label() }}</flux:badge>
+            </div>
+        </div>
+        <div class="px-6 py-5 sm:px-8">
+            <div class="mb-2 flex items-center justify-between gap-3 text-sm">
+                <span class="font-medium text-zinc-700 dark:text-zinc-200">Count progress</span>
+                <span class="tabular-nums text-zinc-500 dark:text-zinc-400">{{ $countedTotal }} of {{ $lineTotal }} lines · {{ $countProgress }}%</span>
+            </div>
+            <div
+                class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
+                role="progressbar"
+                aria-label="Count progress"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="{{ $countProgress }}"
+            >
+                <div class="h-full rounded-full bg-accent transition-[width] duration-300" style="width: {{ $countProgress }}%"></div>
+            </div>
+        </div>
+    </section>
+
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <flux:card class="flex items-center gap-4">
+            <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                <flux:icon name="squares-2x2" class="size-5" />
+            </span>
+            <div>
+                <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">Count lines</flux:text>
+                <flux:heading size="xl" class="mt-1 tabular-nums">{{ number_format($lineTotal) }}</flux:heading>
+            </div>
+        </flux:card>
+
+        <flux:card class="flex items-center gap-4">
+            <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300">
+                <flux:icon name="clipboard-document-check" class="size-5" />
+            </span>
+            <div>
+                <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">Counted</flux:text>
+                <flux:heading size="xl" class="mt-1 tabular-nums">{{ number_format($countedTotal) }}</flux:heading>
+            </div>
+        </flux:card>
+
+        @unless ($hideSystemQuantities)
+            <flux:card class="flex items-center gap-4">
+                <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                    <flux:icon name="exclamation-triangle" class="size-5" />
+                </span>
+                <div>
+                    <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">Open variances</flux:text>
+                    <flux:heading size="xl" class="mt-1 tabular-nums">{{ number_format($openVariances->count()) }}</flux:heading>
+                </div>
+            </flux:card>
+        @endunless
+
+        <flux:card class="flex items-center gap-4">
+            <span class="grid size-11 shrink-0 place-items-center rounded-lg bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">
+                <flux:icon name="adjustments-horizontal" class="size-5" />
+            </span>
+            <div>
+                <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">Adjustments raised</flux:text>
+                <flux:heading size="xl" class="mt-1 tabular-nums">{{ number_format($count->adjustments->count()) }}</flux:heading>
+            </div>
+        </flux:card>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-3">
+        <flux:card class="space-y-4 lg:col-span-2">
+            <div class="flex items-center justify-between">
+                <div>
+                    <flux:heading>Count details</flux:heading>
+                    <flux:subheading>Scope, timing, and accountability</flux:subheading>
+                </div>
             </div>
 
             <dl class="grid gap-4 sm:grid-cols-2">
@@ -158,44 +236,70 @@
     </div>
 
     <flux:card class="space-y-4">
-        <div>
-            <flux:heading>Count lines</flux:heading>
-            <flux:subheading>Expected quantities include ledger movements recorded after the snapshot, excluding this count's own adjustments.</flux:subheading>
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <flux:heading>Count lines</flux:heading>
+                <flux:subheading>Search, review, and page through the counted items. Expected quantities include ledger movements since the snapshot.</flux:subheading>
+            </div>
+            <flux:badge size="sm" :color="$countProgress === 100 ? 'green' : 'zinc'">{{ $countedTotal }}/{{ $lineTotal }} counted</flux:badge>
         </div>
 
-        <flux:table>
+        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+            <flux:input
+                wire:model.live.debounce.300ms="lineSearch"
+                placeholder="Search item, code, batch, or serial"
+                icon="magnifying-glass"
+                aria-label="Search count lines"
+            />
+            <div>
+                <flux:select wire:model.live="linePerPage" aria-label="Rows per page">
+                    <option value="10">10 rows</option>
+                    <option value="25">25 rows</option>
+                    <option value="50">50 rows</option>
+                </flux:select>
+                @error('linePerPage')
+                    <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
+            </div>
+        </div>
+
+        <flux:table :paginate="$countItems" class="w-full table-fixed">
             <flux:table.columns>
-                <flux:table.column>Item</flux:table.column>
-                <flux:table.column>Unit</flux:table.column>
-                <flux:table.column>Batch</flux:table.column>
+                <flux:table.column class="w-[28%]">Item</flux:table.column>
                 @unless ($hideSystemQuantities)
-                    <flux:table.column align="end">System</flux:table.column>
+                    <flux:table.column class="hidden w-[12%] sm:table-cell" align="end">System</flux:table.column>
                 @endunless
-                <flux:table.column align="end">Counted</flux:table.column>
+                <flux:table.column class="w-[14%]" align="end">Counted</flux:table.column>
                 @unless ($hideSystemQuantities)
-                    <flux:table.column align="end">Variance</flux:table.column>
+                    <flux:table.column class="hidden w-[12%] sm:table-cell" align="end">Variance</flux:table.column>
                 @endunless
-                <flux:table.column>Counted by</flux:table.column>
-                <flux:table.column align="end">Recounts</flux:table.column>
-                <flux:table.column align="end">Actions</flux:table.column>
+                <flux:table.column class="hidden w-[18%] md:table-cell">Counted by</flux:table.column>
+                <flux:table.column class="hidden w-[7%] lg:table-cell" align="end">Recounts</flux:table.column>
+                <flux:table.column class="w-[9%]" align="end">Actions</flux:table.column>
             </flux:table.columns>
             <flux:table.rows>
-                @forelse ($count->items as $item)
+                @forelse ($countItems as $item)
                     <flux:table.row :key="$item->id">
-                        <flux:table.cell>
-                            <div class="font-medium">{{ $item->item?->name }}</div>
-                            <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ $item->item?->code }}</div>
+                        <flux:table.cell class="whitespace-normal">
+                            <div class="break-words font-medium">{{ $item->item?->name }}</div>
+                            <div class="break-words text-xs text-zinc-500 dark:text-zinc-400">
+                                {{ $item->item?->code }}
+                                · {{ $item->item?->baseUnit?->code ?? '—' }}
+                                @if ($item->batch)
+                                    · {{ $item->batch->batch_number }}
+                                @elseif ($item->serialNumber)
+                                    · {{ $item->serialNumber->serial_number }}
+                                @endif
+                            </div>
                         </flux:table.cell>
-                        <flux:table.cell>{{ $item->item?->baseUnit?->code ?? '—' }}</flux:table.cell>
-                        <flux:table.cell>{{ $item->batch?->batch_number ?? '—' }}</flux:table.cell>
                         @unless ($hideSystemQuantities)
-                            <flux:table.cell align="end">{{ rtrim(rtrim($item->system_quantity, '0'), '.') }}</flux:table.cell>
+                            <flux:table.cell class="hidden sm:table-cell" align="end">{{ rtrim(rtrim($item->system_quantity, '0'), '.') }}</flux:table.cell>
                         @endunless
-                        <flux:table.cell align="end">
+                        <flux:table.cell class="tabular-nums" align="end">
                             {{ $item->counted_quantity !== null ? rtrim(rtrim($item->counted_quantity, '0'), '.') : '—' }}
                         </flux:table.cell>
                         @unless ($hideSystemQuantities)
-                            <flux:table.cell align="end">
+                            <flux:table.cell class="hidden sm:table-cell" align="end">
                                 @if ($item->variance_quantity !== null)
                                     <span @class([
                                         'font-medium',
@@ -207,15 +311,15 @@
                                 @endif
                             </flux:table.cell>
                         @endunless
-                        <flux:table.cell>
+                        <flux:table.cell class="hidden whitespace-normal md:table-cell">
                             @if ($item->countedBy)
-                                <div class="text-sm">{{ $item->countedBy->name }}</div>
+                                <div class="break-words text-sm">{{ $item->countedBy->name }}</div>
                                 <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ $item->counted_at?->format('d M Y H:i') }}</div>
                             @else
                                 <span class="text-zinc-500 dark:text-zinc-400">Not counted</span>
                             @endif
                         </flux:table.cell>
-                        <flux:table.cell align="end">{{ $item->recounts->count() }}</flux:table.cell>
+                        <flux:table.cell class="hidden lg:table-cell" align="end">{{ $item->recounts->count() }}</flux:table.cell>
                         <flux:table.cell align="end">
                             @can('recount', $count)
                                 <flux:button size="sm" variant="ghost" icon="arrow-path" aria-label="Record recount" wire:click="openRecountModal({{ $item->id }})" />
@@ -224,8 +328,8 @@
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="{{ $hideSystemQuantities ? 7 : 9 }}" class="py-10 text-center text-zinc-500 dark:text-zinc-400">
-                            This count has no lines yet. Start the count to capture the current snapshot.
+                        <flux:table.cell colspan="{{ $hideSystemQuantities ? 5 : 7 }}" class="py-10 text-center text-zinc-500 dark:text-zinc-400">
+                            {{ $lineSearch !== '' ? 'No count lines match your search.' : 'This count has no lines yet. Start the count to capture the current snapshot.' }}
                         </flux:table.cell>
                     </flux:table.row>
                 @endforelse
@@ -283,15 +387,49 @@
             </flux:card>
 
             <flux:card class="space-y-4">
-                <div>
-                    <flux:heading>Count adjustments</flux:heading>
-                    <flux:subheading>Each open variance becomes one adjustment. Posted adjustments update the ledger.</flux:subheading>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <flux:heading>Count adjustments</flux:heading>
+                        <flux:subheading>Process linked adjustments together; each approval still follows its own workflow.</flux:subheading>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        @if ($approvableAdjustmentCount > 0)
+                            <flux:button
+                                size="sm"
+                                variant="primary"
+                                icon="check"
+                                wire:click="approveCountAdjustments"
+                                wire:confirm="Approve all pending count adjustments assigned to you? Completed approvals post automatically."
+                            >
+                                Approve count adjustments ({{ $approvableAdjustmentCount }})
+                            </flux:button>
+                        @endif
+                        @if ($postableAdjustmentCount > 0)
+                            <flux:button
+                                size="sm"
+                                variant="primary"
+                                icon="arrow-down-tray"
+                                wire:click="postCountAdjustments"
+                                wire:confirm="Post all count adjustments you are authorized to post? Each adjustment posts independently."
+                            >
+                                Post count adjustments ({{ $postableAdjustmentCount }})
+                            </flux:button>
+                        @endif
+                    </div>
                 </div>
+
+                @if ($adjustmentActionErrors !== [])
+                    <ul class="space-y-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" role="alert">
+                        @foreach ($adjustmentActionErrors as $adjustmentActionError)
+                            <li>{{ $adjustmentActionError }}</li>
+                        @endforeach
+                    </ul>
+                @endif
 
                 <flux:table>
                     <flux:table.columns>
                         <flux:table.column>Number</flux:table.column>
-                        <flux:table.column>Type</flux:table.column>
+                        <flux:table.column class="hidden sm:table-cell">Type</flux:table.column>
                         <flux:table.column align="end">Value</flux:table.column>
                         <flux:table.column>Status</flux:table.column>
                     </flux:table.columns>
@@ -300,8 +438,9 @@
                             <flux:table.row :key="$adjustment->id">
                                 <flux:table.cell variant="strong">
                                     <a href="{{ route('stocktaking.adjustments.show', $adjustment) }}" wire:navigate class="hover:underline">{{ $adjustment->document_number }}</a>
+                                    <span class="block text-xs font-normal text-zinc-500 dark:text-zinc-400 sm:hidden">{{ $adjustment->adjustment_type->label() }}</span>
                                 </flux:table.cell>
-                                <flux:table.cell>{{ $adjustment->adjustment_type->label() }}</flux:table.cell>
+                                <flux:table.cell class="hidden sm:table-cell">{{ $adjustment->adjustment_type->label() }}</flux:table.cell>
                                 <flux:table.cell align="end">{{ number_format((float) $adjustment->total_value, 2) }}</flux:table.cell>
                                 <flux:table.cell>
                                     <flux:badge size="sm" :color="match ($adjustment->status) {
@@ -373,12 +512,58 @@
         </form>
     </flux:modal>
 
+    <flux:modal wire:model="showUploadModal" class="md:w-[44rem]">
+        <div class="space-y-4">
+            <div>
+                <flux:heading size="lg">Upload counted quantities</flux:heading>
+                <flux:subheading>
+                    Import XLSX or CSV rows for this count. Rows are matched by item code and optional batch number; the count line is resolved automatically. Blank counted quantities are skipped.
+                </flux:subheading>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <flux:button size="sm" variant="ghost" icon="arrow-down-tray" wire:click="downloadTemplate('xlsx')">XLSX template</flux:button>
+                <flux:button size="sm" variant="ghost" icon="arrow-down-tray" wire:click="downloadTemplate('csv')">CSV template</flux:button>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-200" for="count-import-file">Spreadsheet</label>
+                <input id="count-import-file" type="file" wire:model="upload" accept=".xlsx,.csv,.txt"
+                    class="mt-2 block w-full text-sm text-zinc-600 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:font-medium dark:text-zinc-300 dark:file:bg-zinc-700" />
+                @error('upload')
+                    <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
+                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    Maximum 5 MB. Use the downloaded sheet as the template and enter quantities against the prefilled item codes. Batch numbers are only needed for batch-tracked lines.
+                </p>
+            </div>
+
+            @if ($uploadSummary !== '')
+                <div class="rounded-md bg-zinc-100 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{{ $uploadSummary }}</div>
+            @endif
+
+            @if ($uploadErrors !== [])
+                <div class="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                    <ul class="list-disc space-y-1 pl-5">
+                        @foreach ($uploadErrors as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <div class="flex justify-end gap-2 pt-2">
+                <flux:button type="button" variant="ghost" wire:click="$set('showUploadModal', false)">Close</flux:button>
+                <flux:button type="button" variant="primary" icon="arrow-up-tray" wire:click="importCounts">Upload counts</flux:button>
+            </div>
+        </div>
+    </flux:modal>
+
     <flux:modal wire:model="showRecountModal" class="md:w-96">
         <form wire:submit="saveRecount" class="space-y-4">
             <div>
                 <flux:heading size="lg">Record recount</flux:heading>
                 <flux:subheading>
-                    @php($recountItem = $count->items->firstWhere('id', $recountItemId))
                     {{ $recountItem?->item?->name ?? 'Count line' }}
                     @if ($recountItem?->batch)
                         · {{ $recountItem->batch->batch_number }}

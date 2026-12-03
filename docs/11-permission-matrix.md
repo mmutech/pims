@@ -263,7 +263,7 @@ Segregation of duties for Phase 7:
 - **Counters cannot adjust.** Counting/recounting is separate from the `stocktaking.counts.adjust` ability.
 - **Scheduler and counters cannot adjust their own count's variances.** `createAdjustments()` refuses unless the actor holds `workflow.override`.
 - **Reconciliation preparer cannot approve.** Preparing and approving are distinct abilities and actors.
-- **Approval threshold.** Adjustments at or above `config('inventory.adjustment_approval_threshold')` require approval by someone other than the creator before posting.
+- **Approval threshold.** Adjustments at or above `config('inventory.adjustment_approval_threshold')` require approval by someone other than the creator; a human approval automatically posts as the approver. System approvals without a human actor remain manually postable.
 
 ### Phase 8 reporting permissions (implemented)
 

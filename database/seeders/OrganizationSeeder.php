@@ -13,28 +13,31 @@ class OrganizationSeeder extends Seeder
 {
     public function run(): void
     {
-        $ikeja = BusinessUnit::updateOrCreate(
-            ['code' => 'BU-IKJ'],
-            ['name' => 'Ikeja Business Unit', 'description' => 'Ikeja operations', 'is_active' => true],
-        );
+        $businessUnits = [
+            ['code' => 'AZ', 'name' => 'Azare'],
+            ['code' => 'BA', 'name' => 'Bauchi'],
+            ['code' => 'BU', 'name' => 'Bukuru'],
+            ['code' => 'GB', 'name' => 'Gboko'],
+            ['code' => 'JO', 'name' => 'Jos Metro'],
+            ['code' => 'MA', 'name' => 'Makurdi'],
+            ['code' => 'GM', 'name' => 'Gombe'],
+            ['code' => 'OT', 'name' => 'Otukpo'],
+            ['code' => 'WM', 'name' => 'West of Mines'],
+        ];
 
-        $lekki = BusinessUnit::updateOrCreate(
-            ['code' => 'BU-LKK'],
-            ['name' => 'Lekki Business Unit', 'description' => 'Lekki operations', 'is_active' => true],
-        );
-
-        $garki = BusinessUnit::updateOrCreate(
-            ['code' => 'BU-GRK'],
-            ['name' => 'Garki Business Unit', 'description' => 'Garki operations', 'is_active' => true],
-        );
-
-        $wuse = BusinessUnit::updateOrCreate(
-            ['code' => 'BU-WSE'],
-            ['name' => 'Wuse Business Unit', 'description' => 'Wuse operations', 'is_active' => true],
-        );
+        foreach ($businessUnits as $businessUnit) {
+            BusinessUnit::updateOrCreate(
+                ['code' => $businessUnit['code']],
+                [
+                    'name' => $businessUnit['name'],
+                    'description' => $businessUnit['name'].' operations',
+                    'is_active' => true,
+                ],
+            );
+        }
 
         $departments = [
-            ['code' => 'DEPT-TECH', 'name' => 'Technical Services'],
+            ['code' => 'DEPT-TECH', 'name' => 'Technical'],
             ['code' => 'DEPT-FIN', 'name' => 'Finance'],
             ['code' => 'DEPT-OPS', 'name' => 'Operations'],
             ['code' => 'DEPT-PROC', 'name' => 'Procurement'],
@@ -59,8 +62,8 @@ class OrganizationSeeder extends Seeder
 
         $projects = [
             [
-                'code' => 'PRJ-IKJ-001',
-                'name' => 'Ikeja Feeder Rehabilitation',
+                'code' => 'PRJ-JO-001',
+                'name' => 'Jos Metro Feeder Rehabilitation',
                 'department_id' => Department::where('code', 'DEPT-TECH')->value('id'),
                 'cost_center_id' => CostCenter::where('code', 'CC-TECH-01')->value('id'),
                 'start_date' => now()->subMonths(3)->toDateString(),
@@ -69,8 +72,8 @@ class OrganizationSeeder extends Seeder
                 'budget_amount' => '45000000.00',
             ],
             [
-                'code' => 'PRJ-LKK-002',
-                'name' => 'Lekki Substation Upgrade',
+                'code' => 'PRJ-GM-002',
+                'name' => 'Gombe Substation Upgrade',
                 'department_id' => Department::where('code', 'DEPT-OPS')->value('id'),
                 'cost_center_id' => CostCenter::where('code', 'CC-OPS-01')->value('id'),
                 'start_date' => now()->subMonth()->toDateString(),
@@ -79,8 +82,8 @@ class OrganizationSeeder extends Seeder
                 'budget_amount' => '78000000.00',
             ],
             [
-                'code' => 'PRJ-GRK-003',
-                'name' => 'Garki Meter Rollout',
+                'code' => 'PRJ-GK-003',
+                'name' => 'Gboko Meter Rollout',
                 'department_id' => Department::where('code', 'DEPT-PROC')->value('id'),
                 'cost_center_id' => CostCenter::where('code', 'CC-PROC-01')->value('id'),
                 'start_date' => now()->subWeeks(2)->toDateString(),

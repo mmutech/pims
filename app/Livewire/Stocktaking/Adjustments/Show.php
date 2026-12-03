@@ -4,7 +4,9 @@ namespace App\Livewire\Stocktaking\Adjustments;
 
 use App\Domain\Stocktaking\Models\StockAdjustment;
 use App\Domain\Stocktaking\Services\StockAdjustmentService;
+use App\Domain\Workflow\Contracts\ApprovalEngine;
 use App\Domain\Workflow\Models\ApprovalRequest;
+use App\Enums\ApprovalActionType;
 use App\Livewire\Concerns\HandlesDomainActions;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -53,6 +55,26 @@ class Show extends Component
         if ($this->runDomainAction(
             fn () => $service->post($this->adjustment, auth()->user()),
             'Stock adjustment posted to the ledger.',
+        )) {
+            $this->loadAdjustment();
+        }
+    }
+
+    public function approve(ApprovalEngine $engine): void
+    {
+        $approval = $this->approvalRequest();
+
+        if ($approval === null) {
+            $this->error('This adjustment has no approval request.');
+
+            return;
+        }
+
+        $this->authorize('act', $approval);
+
+        if ($this->runDomainAction(
+            fn () => $engine->act($approval, auth()->user(), ApprovalActionType::Approve),
+            'Approval decision recorded. A completed approval workflow posts this adjustment automatically.',
         )) {
             $this->loadAdjustment();
         }
@@ -127,14 +149,23 @@ class Show extends Component
 
     public function render()
     {
-        $approval = ApprovalRequest::query()
+        $approval = $this->approvalRequest();
+
+        return view('livewire.stocktaking.adjustments.show', [
+            'approval' => $approval,
+            'canApprove' => $approval !== null
+                && $approval->isPending()
+                && $approval->currentStage() !== null
+                && auth()->user()->can('act', $approval),
+        ]);
+    }
+
+    private function approvalRequest(): ?ApprovalRequest
+    {
+        return ApprovalRequest::query()
             ->where('document_type', $this->adjustment->approvalDocumentType())
             ->where('document_id', $this->adjustment->id)
             ->latest('id')
             ->first();
-
-        return view('livewire.stocktaking.adjustments.show', [
-            'approval' => $approval,
-        ]);
     }
 }

@@ -265,6 +265,7 @@ Stock adjustments are the only Phase 7 documents that move stock; counts and rec
 Additional Phase 7 posting rules:
 
 - `StockAdjustmentService::post()` locks and re-validates the document, requires the status to be `approved` or a draft below the approval threshold, and enforces `posted_by ≠ created_by`.
+- A successful human approval of a thresholded adjustment invokes `StockAdjustmentService::post()` as the approver in the approval transaction. System approvals without a human actor do not auto-post.
 - Each adjustment line posts through `StockPostingLineData` with item, unit, dimension, batch/serial, signed quantity, and unit cost. The posting engine computes the ledger quantity in/out from the sign and updates balances under row locks.
 - A decrease that would drive on-hand negative is rejected before any ledger write; the whole transaction rolls back.
 - Line `stock_transaction_item_id` and the header `stock_transaction_id` are written after posting so the adjustment is traceable to the ledger.

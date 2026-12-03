@@ -265,7 +265,7 @@ class RoleSeeder extends Seeder
                 ...$reportViews,
                 Permissions::REPORTS_PROCUREMENT_EXPORT,
             ],
-            'Warehouse Manager' => [
+            'Inventory Officer' => [
                 Permissions::DASHBOARD_VIEW,
                 Permissions::WAREHOUSES_VIEW,
                 Permissions::WAREHOUSES_CREATE,

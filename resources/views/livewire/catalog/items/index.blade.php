@@ -2,7 +2,10 @@
     <x-page-header title="Catalog Items" description="Materials, equipment, and consumables available for procurement and issue.">
         <x-slot name="actions">
             @can('create', App\Domain\Catalog\Models\Item::class)
-                <flux:button variant="primary" icon="plus" wire:click="openCreate">New item</flux:button>
+                <div class="flex flex-wrap gap-2">
+                    <flux:button variant="ghost" icon="arrow-up-tray" wire:click="openImport">Upload items</flux:button>
+                    <flux:button variant="primary" icon="plus" wire:click="openCreate">New item</flux:button>
+                </div>
             @endcan
         </x-slot>
     </x-page-header>
@@ -93,6 +96,51 @@
             </flux:table.rows>
         </flux:table>
     </flux:card>
+
+    <flux:modal wire:model="showImportModal" class="md:w-[44rem]">
+        <div class="space-y-4">
+            <div>
+                <flux:heading size="lg">Upload items</flux:heading>
+                <flux:subheading>Import XLSX or CSV rows. Item codes are immutable; existing codes are skipped.</flux:subheading>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <flux:button size="sm" variant="ghost" icon="arrow-down-tray" wire:click="downloadTemplate('xlsx')">XLSX template</flux:button>
+                <flux:button size="sm" variant="ghost" icon="arrow-down-tray" wire:click="downloadTemplate('csv')">CSV template</flux:button>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-zinc-700 dark:text-zinc-200" for="item-import-file">Spreadsheet</label>
+                <input id="item-import-file" type="file" wire:model="upload" accept=".xlsx,.csv,.txt"
+                    class="mt-2 block w-full text-sm text-zinc-600 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:font-medium dark:text-zinc-300 dark:file:bg-zinc-700" />
+                @error('upload')
+                    <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
+                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    Maximum 5 MB. Category and base-unit codes must already exist. Optional numeric columns default to zero and booleans accept 1/0, yes/no or true/false.
+                </p>
+            </div>
+
+            @if ($importSummary !== '')
+                <div class="rounded-md bg-zinc-100 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{{ $importSummary }}</div>
+            @endif
+
+            @if ($importErrors !== [])
+                <div class="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                    <ul class="list-disc space-y-1 pl-5">
+                        @foreach ($importErrors as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <div class="flex justify-end gap-2 pt-2">
+                <flux:button type="button" variant="ghost" wire:click="$set('showImportModal', false)">Close</flux:button>
+                <flux:button type="button" variant="primary" icon="arrow-up-tray" wire:click="importItems">Upload items</flux:button>
+            </div>
+        </div>
+    </flux:modal>
 
     <flux:modal wire:model="showForm" class="md:w-[48rem]">
         <form wire:submit="save" class="space-y-4">

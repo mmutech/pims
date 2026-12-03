@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
             OrganizationSeeder::class,
             WarehouseSeeder::class,
             CatalogSeeder::class,
-            SupplierSeeder::class,
+            // SupplierSeeder::class,
             UserSeeder::class,
             SettingsSeeder::class,
             DocumentSequenceSeeder::class,

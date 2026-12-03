@@ -14,6 +14,9 @@
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <flux:select wire:model.live="form.warehouse_id" label="Warehouse" required>
                     <option value="">Select warehouse</option>
+                    @if ($countId === null)
+                        <option value="all">All warehouses (one count per warehouse)</option>
+                    @endif
                     @foreach ($warehouses as $warehouse)
                         <option value="{{ $warehouse->id }}">{{ $warehouse->code }} — {{ $warehouse->name }}</option>
                     @endforeach
@@ -28,13 +31,21 @@
             </div>
 
             <flux:textarea wire:model="form.scope_description" label="Scope description" rows="2" description="Describe the area, cycle, or reason for this count." required />
+
+            @if (($form['warehouse_id'] ?? '') === 'all')
+                <p class="text-sm text-zinc-500 dark:text-zinc-400">
+                    A separate draft count will be created for each active warehouse you can access. Location scopes cannot be used in this mode.
+                </p>
+            @endif
         </flux:card>
 
         <flux:card class="space-y-4">
             <div class="flex items-center justify-between">
                 <div>
                     <flux:heading>Count scope</flux:heading>
-                    <flux:subheading>A blank scope covers every balance in the warehouse. Each scope row is combined with OR.</flux:subheading>
+                    <flux:subheading>
+                        A blank scope covers every balance in the warehouse. Each scope row is combined with OR. Tick Include zero balances to also add in-scope active catalog items that have no balance yet (expected 0), which supports opening counts.
+                    </flux:subheading>
                 </div>
                 <flux:button type="button" size="sm" icon="plus" wire:click="addScope">Add scope</flux:button>
             </div>

@@ -3,6 +3,7 @@
 namespace App\Domain\Stocktaking\Models;
 
 use App\Domain\Inventory\Models\StockTransaction;
+use App\Domain\Stocktaking\Services\StockAdjustmentService;
 use App\Domain\Warehouse\Models\Warehouse;
 use App\Domain\Workflow\Contracts\Approvable;
 use App\Domain\Workflow\Models\ApprovalAction;
@@ -211,11 +212,23 @@ class StockAdjustment extends Model implements Approvable
     public function onApprovalStatusChanged(ApprovalRequest $request): void
     {
         if ($request->status === ApprovalStatus::Approved) {
+            if ($this->status !== AdjustmentStatus::PendingApproval) {
+                return;
+            }
+
+            $approverId = $this->latestApproverId($request);
+
             $this->forceFill([
                 'status' => AdjustmentStatus::Approved,
                 'approved_at' => now(),
-                'approved_by' => $this->latestApproverId($request) ?? $request->requested_by,
+                'approved_by' => $approverId ?? $request->requested_by,
             ])->save();
+
+            if ($approverId !== null) {
+                $approver = User::query()->findOrFail($approverId);
+
+                app(StockAdjustmentService::class)->post($this, $approver);
+            }
 
             return;
         }

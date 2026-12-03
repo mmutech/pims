@@ -14,10 +14,13 @@
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @fluxAppearance
     </head>
     <body class="font-sans antialiased">
         <main class="auth-page">
             {{ $slot }}
         </main>
+
+        @fluxScripts
     </body>
 </html>

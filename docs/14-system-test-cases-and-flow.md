@@ -66,10 +66,11 @@ flowchart TD
     supplierReturn --> posting
 
     stock -- Adjustment --> adjustmentApproval{Approval threshold met?}
-    adjustmentApproval -- Yes --> adjustReview[Approve by a different authorized user]
+    adjustmentApproval -- Yes --> adjustReview[Human workflow approval]
     adjustmentApproval -- No --> adjustPost[Post authorized adjustment]
-    adjustReview --> adjustPost
+    adjustReview --> autoPost[Auto-post as approver]
     adjustPost --> posting
+    autoPost --> posting
 
     stock -- Stock count --> count[Snapshot, count, recount, and analyze variance]
     count --> countAdjust[Approve and post variance adjustments]
@@ -124,7 +125,7 @@ flowchart TD
 9. **Move, return, or adjust stock**
    - An approved inter-warehouse transfer is dispatched from the source warehouse into an in-transit dimension, then received at the destination. Partial dispatch/receipt is supported; discrepancies remain unresolved until recorded and resolved.
    - Project/department returns reference an original issue and require a condition assessment. Accepted good material may return to available stock; damaged or quarantined material remains unavailable. Supplier returns follow their separate receiving-domain flow and cannot exceed eligible available stock.
-   - Stock adjustments record a reason and signed quantity change. Adjustments at/above the configured threshold require approval, and the poster cannot approve/post their own adjustment where segregation of duties applies.
+   - Stock adjustments record a reason and signed quantity change. Adjustments at/above the configured threshold require approval and auto-post as the human approver; the creator cannot approve/post their own adjustment.
 
 10. **Count and reconcile**
     - A full, cycle, or blind count captures a quantity snapshot and ledger watermark. Counters record physical quantities; recounts and variance analysis account for movements posted after the snapshot.
@@ -153,6 +154,7 @@ flowchart TD
 | ORG-01 | Organization | Create a business unit, department, cost centre, and project; attempt to deactivate a business unit with an active warehouse and a department with an active project. | Valid records receive unique immutable codes; deactivation that violates dependency rules is blocked with an actionable validation error. |
 | WH-01 | Warehouse access | Sign in as a user with access to one warehouse and open lists/details and perform an operation against a second warehouse. | Lists and reports contain only authorized warehouse data; direct access or writes against the second warehouse are denied. |
 | CAT-01 | Catalogue | Create an item with a duplicate code, then create batch- and serial-tracked items and attempt a transaction without required tracking details. | Duplicate codes and incomplete tracking data are rejected; valid catalogue items retain their configured tracking and valuation rules. |
+| CAT-02 | Catalogue import | Download the category and item templates, import a spreadsheet with a child before its parent, a duplicate code, and invalid category/unit/boolean values, then retry as a user without create permission. | Parent codes resolve across the file, duplicate codes are skipped, invalid rows are reported individually while valid rows are created with fixed-scale decimals, and uploads/templates are permission-gated. |
 | SUP-01 | Supplier | Register a supplier, try to award a PO before approval, then approve it as a different authorized user and suspend it. | Unapproved/suspended suppliers cannot receive new awards; approval and status changes are permission-gated and audited. |
 | WF-01 | Approvals | Submit a document through a multi-stage flow; try self-approval, approve once, then complete the remaining stage. | Self-approval and duplicate votes are rejected; stage progress and final document status follow the configured approval mode and history is retained. |
 | WF-02 | Approvals | Return a document with a comment, edit and resubmit it; test a rejected document and an assigned delegate. | Return preserves prior actions and permits correction/resubmission; rejection terminates the request; active delegates can act within scope and actions identify the delegate. |
@@ -175,8 +177,10 @@ flowchart TD
 | DIST-02 | Distribution | Create and post an issue for a reserved requisition; attempt to issue above the reservation and acknowledge as the issuer instead of the recipient. | Issue quantity cannot exceed reservation; posting consumes reservation; only the recipient can acknowledge unless an audited override applies. |
 | DIST-03 | Transfers | Approve a transfer, partially dispatch, partially receive, and record a shortage or damage discrepancy. | Dispatched quantity moves to in-transit; receipts cannot exceed dispatched quantity; discrepancies remain pending until resolved and the transfer completes only when accounted for. |
 | RET-01 | Returns | Return issued material with good and damaged conditions; attempt to post without assessment or with an invalid accepted/rejected split. | Assessment is mandatory; only accepted good material returns to available stock; damaged/quarantined material remains unavailable. |
-| ADJ-01 | Stock control | Submit below- and above-threshold adjustments, try creator approval/posting, then post and reverse through a different authorized user. | Threshold rules determine approval; segregation-of-duties checks are enforced; reversal is a separate compensating document. |
+| ADJ-01 | Stock control | Submit below- and above-threshold adjustments, try creator approval/posting, verify a human approval auto-posts, and reverse through a different authorized user. | Threshold rules determine approval; workflow approval posts as the approver, creator self-posting is blocked, and reversal is a separate compensating document. |
 | COUNT-01 | Stocktaking | Start a blind count, verify system quantities are hidden, record a count, post a movement after the snapshot, and recount. | Blind mode hides system quantity/variance while counting; expected quantity includes post-snapshot ledger movements; recount history is retained. |
+| COUNT-02 | Stocktaking | Download the count sheet template, upload counted quantities by item code and batch (including blank, duplicate, and unmatched rows), then search and paginate the count lines. | Valid rows are recorded through the normal count path, blank rows are skipped, invalid or unmatched rows are reported individually, and the responsive count-line table supports search and pagination without horizontal page scrolling. |
+| COUNT-03 | Stocktaking | Create and start a count on a warehouse with no inventory balances, with Include zero balances enabled on the scope. | Active catalog items in scope are snapshotted at expected quantity zero, so the physical quantities can be uploaded and turned into opening-balance adjustments. Without Include zero balances the start is rejected with a clear message. |
 | REC-01 | Reconciliation | Analyze count variances, create/post the required adjustments, then prepare and approve reconciliation as different users. | Reconciliation proves snapshot plus later movements plus posted adjustments equals the current ledger; the preparer cannot approve their own reconciliation. |
 | REP-01 | Reporting | Run inventory, procurement, warehouse, project, and audit reports with a scoped user; filter and export one result. | Permission gates and data scopes are enforced; exported rows match the active report filters and accessible records. |
 | DASH-01 | Dashboard | Open the dashboard as inventory-report viewers and non-viewers, including a user scoped to one warehouse. | KPI and six-month stock movement chart follow report permission and warehouse scope; empty data produces an empty state rather than invented values. |
@@ -198,7 +202,7 @@ The current feature suite is organized by the following related areas:
 | Authentication and profile | [Auth tests](../tests/Feature/Auth), [ProfileTest.php](../tests/Feature/ProfileTest.php) |
 | Administration | [Administration tests](../tests/Feature/Administration) |
 | Organization and warehouse scope | [OrganizationScopeTest.php](../tests/Feature/Organization/OrganizationScopeTest.php), [WarehouseAccessTest.php](../tests/Feature/Warehouse/WarehouseAccessTest.php) |
-| Suppliers and catalogue | [SupplierTest.php](../tests/Feature/Supplier/SupplierTest.php), [CatalogTest.php](../tests/Feature/Catalog/CatalogTest.php) |
+| Suppliers and catalogue | [SupplierTest.php](../tests/Feature/Supplier/SupplierTest.php), [CatalogTest.php](../tests/Feature/Catalog/CatalogTest.php), [CatalogImportTest.php](../tests/Feature/Catalog/CatalogImportTest.php) |
 | Approval engine | [Workflow tests](../tests/Feature/Workflow) |
 | Procurement | [Procurement tests](../tests/Feature/Procurement) |
 | Receiving | [ReceivingWorkflowTest.php](../tests/Feature/Receiving/ReceivingWorkflowTest.php) |

@@ -46,7 +46,7 @@ trait BuildsStocktakingFixtures
             DocumentSequenceSeeder::class,
         ]);
 
-        $this->makeProcurementFlow('stock_adjustment', 'Warehouse Manager');
+        $this->makeProcurementFlow('stock_adjustment', 'Inventory Officer');
     }
 
     /**
@@ -76,11 +76,11 @@ trait BuildsStocktakingFixtures
             ->create();
 
         $warehouseManager = User::factory()
-            ->withRole('Warehouse Manager')
+            ->withRole('Inventory Officer')
             ->create();
 
         $controller = User::factory()
-            ->withRole('Warehouse Manager')
+            ->withRole('Inventory Officer')
             ->create();
 
         $counter = User::factory()
@@ -195,6 +195,42 @@ trait BuildsStocktakingFixtures
             new StockCountEntryData(
                 stockCountItemId: $item->id,
                 countedQuantity: $countedQuantity,
+                notes: 'Fixture physical count.',
+            ),
+        ], $context['counter']);
+
+        return $count->refresh()->load('items', 'variances');
+    }
+
+    /**
+     * Create a count with variances on two stocked items.
+     *
+     * @param  array<string, mixed>  $context
+     */
+    protected function countedTwoItemStockCount(array $context): StockCount
+    {
+        $secondItem = Item::factory()->create([
+            'base_unit_of_measure_id' => $context['unit']->id,
+            'standard_cost' => '100.0000',
+            'requires_quality_inspection' => false,
+        ]);
+        $secondContext = $context;
+        $secondContext['item'] = $secondItem;
+        $this->receiveStock($secondContext, '100.0000', '100.0000');
+
+        $service = app(StockCountService::class);
+        $count = $service->start($this->makeStockCount($context), $context['store_officer']);
+        $items = $count->items->keyBy('item_id');
+
+        $service->recordCount($count, [
+            new StockCountEntryData(
+                stockCountItemId: $items[$context['item']->id]->id,
+                countedQuantity: '98.0000',
+                notes: 'Fixture physical count.',
+            ),
+            new StockCountEntryData(
+                stockCountItemId: $items[$secondItem->id]->id,
+                countedQuantity: '97.0000',
                 notes: 'Fixture physical count.',
             ),
         ], $context['counter']);

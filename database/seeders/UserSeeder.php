@@ -20,11 +20,11 @@ class UserSeeder extends Seeder
         $procurement = Department::where('code', 'DEPT-PROC')->first();
         $techCostCenter = CostCenter::where('code', 'CC-TECH-01')->first();
         $lagosCentral = Warehouse::where('code', 'WH-LAG-CENTRAL')->first();
-        $abujaCentral = Warehouse::where('code', 'WH-ABJ-CENTRAL')->first();
+        $josCentral = Warehouse::where('code', 'WH-ABJ-CENTRAL')->first();
 
         $users = [
             [
-                'email' => 'superadmin@disco.test',
+                'email' => 'admin@jedplc.com',
                 'name' => 'Super Administrator',
                 'employee_number' => 'EMP-0001',
                 'job_title' => 'System Owner',
@@ -33,7 +33,7 @@ class UserSeeder extends Seeder
                 'cost_center_id' => null,
             ],
             [
-                'email' => 'sysadmin@disco.test',
+                'email' => 'sysadmin@jedplc.com',
                 'name' => 'System Administrator',
                 'employee_number' => 'EMP-0002',
                 'job_title' => 'ICT Systems Administrator',
@@ -42,7 +42,7 @@ class UserSeeder extends Seeder
                 'cost_center_id' => null,
             ],
             [
-                'email' => 'executive@disco.test',
+                'email' => 'executive@jedplc.com',
                 'name' => 'Chief Operating Officer',
                 'employee_number' => 'EMP-0003',
                 'job_title' => 'Chief Operating Officer',
@@ -51,40 +51,40 @@ class UserSeeder extends Seeder
                 'cost_center_id' => null,
             ],
             [
-                'email' => 'procurement.manager@disco.test',
+                'email' => 'procurement.manager@jedplc.com',
                 'name' => 'Procurement Manager',
                 'employee_number' => 'EMP-0004',
                 'job_title' => 'Head of Procurement',
                 'role' => 'Procurement Manager',
                 'department_id' => $procurement?->id,
                 'cost_center_id' => null,
-                'warehouse' => $abujaCentral,
+                'warehouse' => $josCentral,
                 'access_level' => WarehouseAccessLevel::View,
             ],
             [
-                'email' => 'procurement.officer@disco.test',
+                'email' => 'procurement.officer@jedplc.com',
                 'name' => 'Procurement Officer',
                 'employee_number' => 'EMP-0005',
                 'job_title' => 'Procurement Officer',
                 'role' => 'Procurement Officer',
                 'department_id' => $procurement?->id,
                 'cost_center_id' => null,
-                'warehouse' => $abujaCentral,
+                'warehouse' => $josCentral,
                 'access_level' => WarehouseAccessLevel::View,
             ],
             [
-                'email' => 'warehouse.manager@disco.test',
-                'name' => 'Lagos Warehouse Manager',
+                'email' => 'inventory.officer@jedplc.com',
+                'name' => 'Lagos Inventory Officer',
                 'employee_number' => 'EMP-0006',
-                'job_title' => 'Warehouse Manager',
-                'role' => 'Warehouse Manager',
+                'job_title' => 'Inventory Officer',
+                'role' => 'Inventory Officer',
                 'department_id' => $tech?->id,
                 'cost_center_id' => $techCostCenter?->id,
                 'warehouse' => $lagosCentral,
                 'access_level' => WarehouseAccessLevel::Manage,
             ],
             [
-                'email' => 'store.officer@disco.test',
+                'email' => 'store.officer@jedplc.com',
                 'name' => 'Lagos Store Officer',
                 'employee_number' => 'EMP-0007',
                 'job_title' => 'Store Officer',
@@ -95,8 +95,8 @@ class UserSeeder extends Seeder
                 'access_level' => WarehouseAccessLevel::Operate,
             ],
             [
-                'email' => 'project.manager@disco.test',
-                'name' => 'Ikeja Project Manager',
+                'email' => 'project.manager@jedplc.com',
+                'name' => 'Jos Metro Project Manager',
                 'employee_number' => 'EMP-0008',
                 'job_title' => 'Project Manager',
                 'role' => 'Project Manager',
@@ -104,7 +104,7 @@ class UserSeeder extends Seeder
                 'cost_center_id' => $techCostCenter?->id,
             ],
             [
-                'email' => 'requester@disco.test',
+                'email' => 'requester@jedplc.com',
                 'name' => 'Technical Requester',
                 'employee_number' => 'EMP-0009',
                 'job_title' => 'Technical Officer',
@@ -113,7 +113,7 @@ class UserSeeder extends Seeder
                 'cost_center_id' => $techCostCenter?->id,
             ],
             [
-                'email' => 'auditor@disco.test',
+                'email' => 'auditor@jedplc.com',
                 'name' => 'Internal Auditor',
                 'employee_number' => 'EMP-0010',
                 'job_title' => 'Internal Auditor',
@@ -122,18 +122,18 @@ class UserSeeder extends Seeder
                 'cost_center_id' => null,
             ],
             [
-                'email' => 'abuja.manager@disco.test',
-                'name' => 'Abuja Warehouse Manager',
+                'email' => 'jos.manager@jedplc.com',
+                'name' => 'jos Inventory Officer',
                 'employee_number' => 'EMP-0011',
-                'job_title' => 'Warehouse Manager',
-                'role' => 'Warehouse Manager',
+                'job_title' => 'Inventory Officer',
+                'role' => 'Inventory Officer',
                 'department_id' => null,
                 'cost_center_id' => null,
-                'warehouse' => $abujaCentral,
+                'warehouse' => $josCentral,
                 'access_level' => WarehouseAccessLevel::Manage,
             ],
             [
-                'email' => 'quality.inspector@disco.test',
+                'email' => 'quality.inspector@jedplc.com',
                 'name' => 'Quality Inspector',
                 'employee_number' => 'EMP-0012',
                 'job_title' => 'Quality Assurance Inspector',

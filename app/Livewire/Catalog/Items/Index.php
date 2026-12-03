@@ -5,11 +5,16 @@ namespace App\Livewire\Catalog\Items;
 use App\Domain\Catalog\Models\Item;
 use App\Domain\Catalog\Models\ItemCategory;
 use App\Domain\Catalog\Models\UnitOfMeasure;
+use App\Domain\Catalog\Services\CatalogImportService;
 use App\Domain\Catalog\Services\CatalogService;
 use App\DTOs\Catalog\ItemData;
 use App\Enums\ItemTrackingType;
 use App\Enums\ValuationMethod;
+use App\Exports\Catalog\CatalogImportTemplateExport;
+use App\Imports\Catalog\ItemImport;
 use App\Livewire\Concerns\HandlesDomainActions;
+use App\Livewire\Concerns\ImportsCatalogSpreadsheets;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -21,7 +26,7 @@ use Livewire\WithPagination;
 #[Title('Catalog Items')]
 class Index extends Component
 {
-    use HandlesDomainActions, WithPagination;
+    use HandlesDomainActions, ImportsCatalogSpreadsheets, WithPagination;
 
     public string $search = '';
 
@@ -101,6 +106,46 @@ class Index extends Component
         $this->authorize('create', Item::class);
         $this->resetForm();
         $this->showForm = true;
+    }
+
+    public function openImport(): void
+    {
+        $this->authorize('create', Item::class);
+        $this->resetImport();
+        $this->showImportModal = true;
+    }
+
+    public function importItems(CatalogImportService $service): void
+    {
+        $this->authorize('create', Item::class);
+        $this->validateUpload();
+
+        try {
+            $result = $service->importItems($this->uploadedRows(new ItemImport));
+
+            $this->recordImport($result, 'items');
+
+            if ($result->created > 0) {
+                $this->resetPage();
+            }
+        } catch (DomainException $exception) {
+            $this->error($exception->getMessage());
+        }
+    }
+
+    /**
+     * @return mixed
+     */
+    public function downloadTemplate(string $format)
+    {
+        $this->authorize('create', Item::class);
+        abort_unless(in_array($format, ['xlsx', 'csv'], true), 404);
+
+        return $this->templateDownload(
+            CatalogImportTemplateExport::items(),
+            $format,
+            "catalog-items-template.{$format}",
+        );
     }
 
     public function openEdit(int $itemId): void

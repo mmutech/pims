@@ -4,6 +4,7 @@ use App\Domain\Inventory\Models\StockTransaction;
 use App\Domain\Stocktaking\Services\StockAdjustmentService;
 use App\Enums\AdjustmentStatus;
 use App\Enums\AdjustmentType;
+use App\Enums\ApprovalStatus;
 use App\Enums\StockMovementType;
 
 it('posts an increase adjustment below the approval threshold and updates the ledger', function () {
@@ -27,7 +28,29 @@ it('posts an increase adjustment below the approval threshold and updates the le
         ->and($posted->transaction->items)->toHaveCount(1);
 });
 
-it('requires approval at or above the configured threshold before posting', function () {
+it('posts multiple selected adjustments and reports per-document failures', function () {
+    $context = $this->makeStocktakingContext(stock: '10.0000', unitCost: '100.0000');
+    config(['inventory.adjustment_approval_threshold' => '0']);
+
+    $insufficientStock = $this->makeStockAdjustment($context, '-20.0000', autoSubmit: true);
+    $postable = $this->makeStockAdjustment($context, '5.0000', autoSubmit: true);
+
+    $result = app(StockAdjustmentService::class)->postMany(
+        [$insufficientStock->id, $postable->id, $postable->id, 999999],
+        $context['warehouse_manager'],
+    );
+
+    expect($result->postedCount())->toBe(1)
+        ->and($result->failedCount())->toBe(2)
+        ->and($result->posted[0]->is($postable))->toBeTrue()
+        ->and($result->errors)->toContain('Adjustment #999999 is no longer available.')
+        ->and($result->errors[1])->toContain($insufficientStock->document_number)
+        ->and($insufficientStock->refresh()->status)->toBe(AdjustmentStatus::Approved)
+        ->and($postable->refresh()->status)->toBe(AdjustmentStatus::Posted)
+        ->and((string) $this->inventoryBalanceFor($context)->on_hand_quantity)->toBe('15.0000');
+});
+
+it('automatically posts an adjustment when its approval workflow completes', function () {
     $context = $this->makeStocktakingContext(stock: '100.0000', unitCost: '100.0000');
 
     $adjustment = $this->makeStockAdjustment($context, '20.0000', autoSubmit: true);
@@ -39,17 +62,31 @@ it('requires approval at or above the configured threshold before posting', func
     expect(fn () => app(StockAdjustmentService::class)->post($adjustment, $context['warehouse_manager']))
         ->toThrow(DomainException::class);
 
-    $this->approveDocument($adjustment, $context['warehouse_manager']);
+    $request = $this->approveDocument($adjustment, $context['warehouse_manager']);
 
     $adjustment->refresh();
 
-    expect($adjustment->status)->toBe(AdjustmentStatus::Approved)
-        ->and($adjustment->approved_at)->not->toBeNull();
+    expect($request->status)->toBe(ApprovalStatus::Approved)
+        ->and($adjustment->status)->toBe(AdjustmentStatus::Posted)
+        ->and($adjustment->approved_at)->not->toBeNull()
+        ->and($adjustment->approved_by)->toBe($context['warehouse_manager']->id)
+        ->and($adjustment->posted_by)->toBe($context['warehouse_manager']->id)
+        ->and((string) $this->inventoryBalanceFor($context)->on_hand_quantity)->toBe('120.0000')
+        ->and($adjustment->transaction)->not->toBeNull();
+});
 
-    $posted = app(StockAdjustmentService::class)->post($adjustment, $context['warehouse_manager']);
+it('rolls back approval when an approved decrease cannot be posted', function () {
+    $context = $this->makeStocktakingContext(stock: '10.0000', unitCost: '100.0000');
+    $adjustment = $this->makeStockAdjustment($context, '-20.0000', autoSubmit: true);
 
-    expect($posted->status)->toBe(AdjustmentStatus::Posted)
-        ->and((string) $this->inventoryBalanceFor($context)->on_hand_quantity)->toBe('120.0000');
+    expect($adjustment->status)->toBe(AdjustmentStatus::PendingApproval);
+
+    expect(fn () => $this->approveDocument($adjustment, $context['warehouse_manager']))
+        ->toThrow(DomainException::class, 'Insufficient available stock');
+
+    expect($adjustment->refresh()->status)->toBe(AdjustmentStatus::PendingApproval)
+        ->and($this->approvalRequestFor($adjustment)->status)->toBe(ApprovalStatus::Pending)
+        ->and((string) $this->inventoryBalanceFor($context)->on_hand_quantity)->toBe('10.0000');
 });
 
 it('prevents the creator from posting their own adjustment', function () {

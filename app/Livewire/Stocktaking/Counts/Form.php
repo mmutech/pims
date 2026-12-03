@@ -11,6 +11,9 @@ use App\DTOs\Stocktaking\StockCountScopeData;
 use App\Enums\CountType;
 use App\Livewire\Concerns\HandlesDomainActions;
 use App\Livewire\Concerns\UsesDistributionOptions;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -20,6 +23,13 @@ use Livewire\Component;
 class Form extends Component
 {
     use HandlesDomainActions, UsesDistributionOptions;
+
+    /**
+     * Pseudo warehouse selection that creates one count per accessible
+     * warehouse. A count, its adjustments and its reconciliation are always
+     * warehouse-specific, so "all" fans out instead of widening one document.
+     */
+    public const ALL_WAREHOUSES = 'all';
 
     public ?int $countId = null;
 
@@ -61,7 +71,7 @@ class Form extends Component
 
         $this->authorize('create', StockCount::class);
 
-        $warehouses = $this->accessibleWarehouses();
+        $warehouses = $this->warehouseOptions();
 
         $this->form = [
             'warehouse_id' => (string) ($warehouses->first()->id ?? ''),
@@ -112,8 +122,15 @@ class Form extends Component
             ? $this->authorize('update', $count)
             : $this->authorize('create', StockCount::class);
 
+        $creatingAll = $count === null && $this->form['warehouse_id'] === self::ALL_WAREHOUSES;
+
+        $accessibleWarehouseIds = $this->accessibleWarehouses()->pluck('id')->all();
+        $validWarehouseIds = $this->warehouseOptions()->pluck('id')->all();
+
         $this->validate([
-            'form.warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'form.warehouse_id' => $creatingAll
+                ? ['required', 'in:'.self::ALL_WAREHOUSES]
+                : ['required', 'integer', Rule::in($validWarehouseIds)],
             'form.count_type' => ['required', 'string', 'in:'.implode(',', CountType::values())],
             'form.scope_description' => ['required', 'string', 'max:2000'],
             'form.tolerance_quantity' => ['nullable', 'numeric', 'min:0'],
@@ -123,6 +140,20 @@ class Form extends Component
             'scopes.*.item_category_id' => ['nullable', 'integer', 'exists:item_categories,id'],
             'scopes.*.item_id' => ['nullable', 'integer', 'exists:items,id'],
         ]);
+
+        if ($creatingAll && $accessibleWarehouseIds === []) {
+            $this->error('There are no active warehouses you can access.');
+
+            return null;
+        }
+
+        if ($creatingAll && collect($this->scopes)->contains(
+            fn (array $scope): bool => ($scope['warehouse_location_id'] ?? '') !== '',
+        )) {
+            $this->error('Location scopes cannot be used with all warehouses. Remove the location or choose a single warehouse.');
+
+            return null;
+        }
 
         $scopeData = [];
 
@@ -141,45 +172,102 @@ class Form extends Component
             );
         }
 
-        $data = new StockCountData(
-            warehouseId: (int) $this->form['warehouse_id'],
-            countType: CountType::from((string) $this->form['count_type']),
-            scopeDescription: (string) $this->form['scope_description'],
-            scopes: $scopeData,
-            toleranceQuantity: (string) ($this->form['tolerance_quantity'] ?? '0'),
-            toleranceValue: (string) ($this->form['tolerance_value'] ?? '0'),
-        );
+        $countType = CountType::from((string) $this->form['count_type']);
+        $scopeDescription = (string) $this->form['scope_description'];
+        $toleranceQuantity = (string) ($this->form['tolerance_quantity'] ?? '0');
+        $toleranceValue = (string) ($this->form['tolerance_value'] ?? '0');
 
         $saved = null;
 
         $ok = $this->runDomainAction(
-            function () use ($service, $count, $data, &$saved): void {
+            function () use (
+                $service,
+                $count,
+                $creatingAll,
+                $countType,
+                $scopeDescription,
+                $scopeData,
+                $toleranceQuantity,
+                $toleranceValue,
+                &$saved,
+            ): void {
+                if ($creatingAll) {
+                    $warehouses = $this->accessibleWarehouses();
+
+                    $saved = DB::transaction(fn (): Collection => $warehouses->map(
+                        fn ($warehouse): StockCount => $service->create(new StockCountData(
+                            warehouseId: $warehouse->id,
+                            countType: $countType,
+                            scopeDescription: $scopeDescription,
+                            scopes: $scopeData,
+                            toleranceQuantity: $toleranceQuantity,
+                            toleranceValue: $toleranceValue,
+                        ), auth()->user()),
+                    ));
+
+                    return;
+                }
+
+                $data = new StockCountData(
+                    warehouseId: (int) $this->form['warehouse_id'],
+                    countType: $countType,
+                    scopeDescription: $scopeDescription,
+                    scopes: $scopeData,
+                    toleranceQuantity: $toleranceQuantity,
+                    toleranceValue: $toleranceValue,
+                );
+
                 $saved = $count !== null
                     ? $service->update($count, $data, auth()->user())
                     : $service->create($data, auth()->user());
             },
-            $count !== null ? 'Stock count updated.' : 'Stock count created as a draft.',
+            $creatingAll
+                ? 'A draft stock count was created for each warehouse.'
+                : ($count !== null ? 'Stock count updated.' : 'Stock count created as a draft.'),
         );
 
         if ($ok && $saved !== null) {
+            if ($creatingAll) {
+                return redirect()
+                    ->route('stocktaking.counts.index')
+                    ->with('status', 'Draft stock counts created for '.$saved->count().' warehouses.');
+            }
+
             return redirect()->route('stocktaking.counts.show', $saved);
         }
 
         return null;
     }
 
+    private function warehouseOptions(): Collection
+    {
+        $warehouses = $this->accessibleWarehouses();
+
+        if ($this->countId !== null) {
+            $current = StockCount::query()->with('warehouse')->find($this->countId)?->warehouse;
+
+            if ($current !== null && ! $warehouses->contains('id', $current->id)) {
+                $warehouses = $warehouses->push($current)->sortBy('name')->values();
+            }
+        }
+
+        return $warehouses;
+    }
+
     public function render()
     {
         $warehouseId = $this->form['warehouse_id'] ?? null;
 
-        $locations = WarehouseLocation::query()
-            ->where('warehouse_id', $warehouseId)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get();
+        $locations = $warehouseId === self::ALL_WAREHOUSES
+            ? collect()
+            : WarehouseLocation::query()
+                ->where('warehouse_id', $warehouseId)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get();
 
         return view('livewire.stocktaking.counts.form', [
-            'warehouses' => $this->accessibleWarehouses(),
+            'warehouses' => $this->warehouseOptions(),
             'locations' => $locations,
             'categories' => ItemCategory::query()->where('is_active', true)->orderBy('name')->get(),
             'catalogItems' => $this->catalogItems(),

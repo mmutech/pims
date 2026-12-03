@@ -4,7 +4,9 @@ use App\Domain\Stocktaking\Models\StockCount;
 use App\Domain\Stocktaking\Services\StockAdjustmentService;
 use App\Domain\Stocktaking\Services\StockCountService;
 use App\Domain\Stocktaking\Services\StockReconciliationService;
+use App\DTOs\Stocktaking\StockCountData;
 use App\DTOs\Stocktaking\StockCountEntryData;
+use App\DTOs\Stocktaking\StockCountScopeData;
 use App\Enums\AdjustmentStatus;
 use App\Enums\AdjustmentType;
 use App\Enums\CountStatus;
@@ -186,4 +188,34 @@ it('scopes count snapshot lines to the warehouse and selected items', function (
     expect($started)->toBeInstanceOf(StockCount::class)
         ->and($started->items)->toHaveCount(1)
         ->and((string) $started->items->first()->system_quantity)->toBe('40.0000');
+});
+
+it('snapshots catalog items at zero when zero balances are enabled', function () {
+    $context = $this->makeStocktakingContext(stock: '0.0000');
+    $service = app(StockCountService::class);
+
+    $count = $service->create(new StockCountData(
+        warehouseId: $context['warehouse']->id,
+        countType: CountType::Cycle,
+        scopeDescription: 'Opening balance count for an empty warehouse.',
+        scopes: [new StockCountScopeData(includeZeroBalances: true)],
+    ), $context['store_officer']);
+
+    $started = $service->start($count, $context['store_officer']);
+    $line = $started->items()->firstOrFail();
+
+    expect($started->status)->toBe(CountStatus::Counting)
+        ->and($started->items()->count())->toBe(1)
+        ->and($line->item_id)->toBe($context['item']->id)
+        ->and((string) $line->system_quantity)->toBe('0.0000');
+});
+
+it('still requires a matching balance when zero balances are not enabled', function () {
+    $context = $this->makeStocktakingContext(stock: '0.0000');
+    $service = app(StockCountService::class);
+
+    $count = $this->makeStockCount($context);
+
+    expect(fn () => $service->start($count, $context['store_officer']))
+        ->toThrow(DomainException::class, 'No inventory balances match the count scope.');
 });

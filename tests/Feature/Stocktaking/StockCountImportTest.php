@@ -93,8 +93,10 @@ it('uploads counted quantities and offers count sheet templates from the detail 
             ."{$item->item->code},,88,Uploaded count\n",
         ))
         ->call('importCounts')
+        ->assertSet('showUploadModal', false)
         ->assertSet('uploadSummary', '1 count line recorded; 0 rows skipped.')
-        ->assertSet('uploadErrors', []);
+        ->assertSet('uploadErrors', [])
+        ->assertSee('1 count line recorded; 0 rows skipped.');
 
     expect((string) $count->items()->firstOrFail()->counted_quantity)->toBe('88.0000');
 

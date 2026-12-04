@@ -39,11 +39,12 @@ class DocumentSequenceService
     /**
      * Allocate the next document number under a row lock.
      */
-    public function nextNumber(DocumentType $type, ?int $year = null): string
+    public function nextNumber(DocumentType $type, ?int $year = null, ?int $month = null): string
     {
         $year ??= (int) now()->format('Y');
+        $month ??= (int) now()->format('n');
 
-        return DB::transaction(function () use ($type, $year): string {
+        return DB::transaction(function () use ($type, $year, $month): string {
             $sequence = DocumentSequence::where('document_type', $type->value)
                 ->where('year', $year)
                 ->lockForUpdate()
@@ -60,12 +61,20 @@ class DocumentSequenceService
                 ]);
             }
 
-            $number = sprintf(
-                '%s/%s/%s',
-                $sequence->prefix,
-                $sequence->year,
-                str_pad((string) $sequence->next_number, $sequence->padding, '0', STR_PAD_LEFT),
-            );
+            $number = $type === DocumentType::StockCount
+                ? sprintf(
+                    '%s/%s/%02d/%s',
+                    $sequence->prefix,
+                    $sequence->year,
+                    $month,
+                    str_pad((string) $sequence->next_number, $sequence->padding, '0', STR_PAD_LEFT),
+                )
+                : sprintf(
+                    '%s/%s/%s',
+                    $sequence->prefix,
+                    $sequence->year,
+                    str_pad((string) $sequence->next_number, $sequence->padding, '0', STR_PAD_LEFT),
+                );
 
             $sequence->increment('next_number');
 

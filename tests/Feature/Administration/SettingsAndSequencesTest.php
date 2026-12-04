@@ -25,6 +25,15 @@ it('allocates sequential document numbers with the configured format', function 
         ->and($second)->toBe('PO/2026/00002');
 });
 
+it('includes the month in stock count document numbers', function () {
+    $service = app(DocumentSequenceService::class);
+    $first = $service->nextNumber(DocumentType::StockCount, 2026, 12);
+    $second = $service->nextNumber(DocumentType::StockCount, 2026, 12);
+
+    expect($first)->toBe('CNT/2026/12/00001')
+        ->and($second)->toBe('CNT/2026/12/00002');
+});
+
 it('applies padding changes to document numbers', function () {
     $service = app(DocumentSequenceService::class);
     $sequence = $service->create(DocumentType::StockIssue, 'SIV', 2026, 7, 3, 'yearly');

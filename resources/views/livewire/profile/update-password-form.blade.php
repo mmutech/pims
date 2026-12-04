@@ -11,6 +11,7 @@ new class extends Component
     public string $current_password = '';
     public string $password = '';
     public string $password_confirmation = '';
+    public bool $showUpdateModal = false;
 
     /**
      * Update the password for the currently authenticated user.
@@ -33,6 +34,7 @@ new class extends Component
         ]);
 
         $this->reset('current_password', 'password', 'password_confirmation');
+        $this->showUpdateModal = false;
 
         $this->dispatch('password-updated');
     }
@@ -49,7 +51,7 @@ new class extends Component
         </div>
     </header>
 
-    <form wire:submit="updatePassword" class="space-y-5">
+    <form class="space-y-5">
         <flux:input
             wire:model="current_password"
             id="update_password_current_password"
@@ -90,7 +92,21 @@ new class extends Component
                 </span>
             </x-action-message>
 
-            <flux:button type="submit" variant="primary" icon="key">Update password</flux:button>
+            <flux:button type="button" variant="primary" icon="key" wire:click="$set('showUpdateModal', true)">Update password</flux:button>
         </div>
     </form>
+
+    <flux:modal wire:model="showUpdateModal" class="md:w-[30rem]">
+        <div class="space-y-5">
+            <div>
+                <flux:heading size="lg">Confirm password update</flux:heading>
+                <flux:subheading>Replace the current password with the new password you entered?</flux:subheading>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2">
+                <flux:button type="button" variant="ghost" wire:click="$set('showUpdateModal', false)">Cancel</flux:button>
+                <flux:button type="button" variant="primary" icon="key" wire:click="updatePassword">Confirm update</flux:button>
+            </div>
+        </div>
+    </flux:modal>
 </section>

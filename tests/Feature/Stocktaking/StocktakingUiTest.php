@@ -165,6 +165,12 @@ it('renders adjustment and count detail screens and starts a count from the UI',
         ->assertDontSee($context['item']->name)
         ->set('lineSearch', '')
         ->set('linePerPage', '10')
+        ->set('varianceSearch', $context['item']->code)
+        ->assertSee($context['item']->name)
+        ->set('varianceSearch', 'no-matching-variance')
+        ->assertSee('No variances match your search.')
+        ->set('varianceSearch', '')
+        ->set('variancePerPage', '25')
         ->assertHasNoErrors();
 
     expect($count->refresh()->status)->toBe(CountStatus::Counting)

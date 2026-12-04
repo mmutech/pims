@@ -4,6 +4,7 @@ namespace App\Livewire\Stocktaking\Counts;
 
 use App\Domain\Stocktaking\Models\StockCount;
 use App\Domain\Stocktaking\Models\StockCountItem;
+use App\Domain\Stocktaking\Models\StockCountVariance;
 use App\Domain\Stocktaking\Models\StockReconciliation;
 use App\Domain\Stocktaking\Services\StockAdjustmentService;
 use App\Domain\Stocktaking\Services\StockCountImportService;
@@ -13,6 +14,7 @@ use App\Domain\Workflow\Contracts\ApprovalEngine;
 use App\DTOs\Stocktaking\StockCountEntryData;
 use App\Enums\ApprovalActionType;
 use App\Enums\CountStatus;
+use App\Enums\AdjustmentStatus;
 use App\Exports\Stocktaking\StockCountTemplateExport;
 use App\Imports\Stocktaking\StockCountImport;
 use App\Livewire\Concerns\HandlesDomainActions;
@@ -36,7 +38,10 @@ class Show extends Component
 
     public string $lineSearch = '';
 
-    public string $linePerPage = '25';
+    public string $linePerPage = '10';
+
+    public string $varianceSearch = '';
+    public string $variancePerPage = '10';
 
     public bool $showCountModal = false;
 
@@ -68,6 +73,8 @@ class Show extends Component
 
     public string $cancellationReason = '';
 
+    public bool $showPostAdjustmentsModal = false;
+
     public function mount(StockCount $count): void
     {
         $this->authorize('view', $count);
@@ -88,6 +95,20 @@ class Show extends Component
         ]);
 
         $this->resetPage('countLinesPage');
+    }
+
+    public function updatedVarianceSearch(): void
+    {
+        $this->resetPage('variancePage');
+    }
+
+    public function updatedVariancePerPage(): void
+    {
+        $this->validate([
+            'variancePerPage' => ['required', 'in:10,25,50'],
+        ]);
+
+        $this->resetPage('variancePage');
     }
 
     public function start(StockCountService $service): void
@@ -198,6 +219,7 @@ class Show extends Component
 
         $this->uploadSummary = $result->summary();
         $this->uploadErrors = $result->errors;
+        $this->showUploadModal = false;
 
         if ($result->recorded > 0) {
             $this->loadCount();
@@ -359,6 +381,7 @@ class Show extends Component
     public function postCountAdjustments(StockAdjustmentService $service): void
     {
         $this->adjustmentActionErrors = [];
+        $this->showPostAdjustmentsModal = false;
         $user = auth()->user();
         $adjustments = $this->count->adjustments()->orderBy('id')->get();
         $postableIds = $adjustments
@@ -513,12 +536,40 @@ class Show extends Component
             && $this->count->status === CountStatus::Counting;
         $adjustments = $this->count->adjustments;
         $user = auth()->user();
+        $pendingAdjustmentCount = $adjustments
+            ->filter(fn ($adjustment) => $adjustment->status === AdjustmentStatus::PendingApproval)
+            ->count();
+        $approvedAdjustmentCount = $adjustments
+            ->filter(fn ($adjustment) => $adjustment->status === AdjustmentStatus::Approved)
+            ->count();
+        $postedAdjustmentCount = $adjustments
+            ->filter(fn ($adjustment) => $adjustment->status === AdjustmentStatus::Posted)
+            ->count();
+
+        $adjustmentStatus = 'No adjustments';
+        $adjustmentStatusColor = 'zinc';
+        if ($adjustments->isNotEmpty()) {
+            if ($postedAdjustmentCount === $adjustments->count()) {
+                $adjustmentStatus = 'Posted';
+                $adjustmentStatusColor = 'green';
+            } elseif ($pendingAdjustmentCount > 0) {
+                $adjustmentStatus = 'Approval pending';
+                $adjustmentStatusColor = 'blue';
+            } elseif ($approvedAdjustmentCount > 0) {
+                $adjustmentStatus = 'Approved';
+                $adjustmentStatusColor = 'amber';
+            } else {
+                $adjustmentStatus = 'In progress';
+            }
+        }
 
         return view('livewire.stocktaking.counts.show', [
             'reconciliation' => $reconciliation,
             'hideSystemQuantities' => $hideSystemQuantities,
             'countItems' => $this->countItemsQuery()
                 ->paginate((int) $this->linePerPage, ['*'], 'countLinesPage'),
+            'variances' => $this->varianceQuery()
+                ->paginate((int) $this->variancePerPage, ['*'], 'variancePage'),
             'lineTotal' => $this->count->items()->count(),
             'countedTotal' => $this->count->items()->whereNotNull('counted_quantity')->count(),
             'recountItem' => $this->recountItemId !== null
@@ -537,6 +588,12 @@ class Show extends Component
             'postableAdjustmentCount' => $adjustments
                 ->filter(fn ($adjustment): bool => $user->can('post', $adjustment))
                 ->count(),
+            'pendingAdjustmentCount' => $pendingAdjustmentCount,
+            'approvedAdjustmentCount' => $approvedAdjustmentCount,
+            'postedAdjustmentCount' => $postedAdjustmentCount,
+            'adjustmentValue' => $adjustments->sum(fn ($adjustment) => (float) $adjustment->total_value),
+            'adjustmentStatus' => $adjustmentStatus,
+            'adjustmentStatusColor' => $adjustmentStatusColor,
         ]);
     }
 
@@ -557,6 +614,23 @@ class Show extends Component
                         ->orWhereHas('batch', fn (Builder $batch) => $batch->where('batch_number', 'like', $term))
                         ->orWhereHas('serialNumber', fn (Builder $serial) => $serial->where('serial_number', 'like', $term));
                 });
+            })
+            ->orderBy('id');
+    }
+
+    private function varianceQuery(): Builder
+    {
+        $search = trim($this->varianceSearch);
+
+        return StockCountVariance::query()
+            ->where('stock_count_id', $this->count->id)
+            ->with(['stockCountItem.item', 'adjustment'])
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $term = '%'.$search.'%';
+
+                $query->whereHas('stockCountItem.item', fn (Builder $item) => $item
+                    ->where('name', 'like', $term)
+                    ->orWhere('code', 'like', $term));
             })
             ->orderBy('id');
     }

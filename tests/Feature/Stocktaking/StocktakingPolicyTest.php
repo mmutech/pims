@@ -3,7 +3,18 @@
 use App\Domain\Stocktaking\Services\StockAdjustmentService;
 use App\Domain\Stocktaking\Services\StockCountService;
 use App\Domain\Stocktaking\Services\StockReconciliationService;
+use App\Domain\Stocktaking\Models\StockCount;
 use App\Models\User;
+
+it('allows inventory officers to manage the stock count lifecycle', function () {
+    $context = $this->makeStocktakingContext(stock: '100.0000', unitCost: '100.0000');
+    $count = $this->countedStockCount($context, '98.0000');
+    $inventoryOfficer = $context['warehouse_manager'];
+
+    expect($inventoryOfficer->can('create', StockCount::class))->toBeTrue()
+        ->and($inventoryOfficer->can('count', $count))->toBeTrue()
+        ->and($inventoryOfficer->can('adjust', $count))->toBeTrue();
+});
 
 it('scopes stocktaking documents to warehouses the user may access', function () {
     $context = $this->makeStocktakingContext(stock: '100.0000', unitCost: '100.0000');

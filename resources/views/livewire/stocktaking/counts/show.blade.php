@@ -29,6 +29,21 @@
 
     <x-domain-feedback :message="$feedback" :type="$feedbackType" />
 
+    @if ($uploadSummary !== '' || $uploadErrors !== [])
+        <div class="space-y-2 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            @if ($uploadSummary !== '')
+                <p class="text-sm font-medium text-zinc-800 dark:text-zinc-100">{{ $uploadSummary }}</p>
+            @endif
+            @if ($uploadErrors !== [])
+                <ul class="list-disc space-y-1 pl-5 text-sm text-red-700 dark:text-red-300" role="alert">
+                    @foreach ($uploadErrors as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    @endif
+
     @if ($hideSystemQuantities)
         <flux:callout icon="eye-slash" color="blue">
             <flux:callout.heading>Blind count in progress</flux:callout.heading>
@@ -42,7 +57,7 @@
         <div class="bg-navy-900 px-6 py-6 text-white sm:px-8">
             <div class="flex flex-wrap items-start justify-between gap-5">
                 <div class="min-w-0">
-                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-navy-200">Stock count</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.16em] text-navy-200">{{ $count->warehouse?->name ?? '—' }}</p>
                     <h2 class="mt-2 truncate text-2xl font-semibold tracking-tight sm:text-3xl">{{ $count->document_number }}</h2>
                     <p class="mt-2 max-w-3xl text-sm leading-6 text-navy-100">{{ $count->scope_description }}</p>
                 </div>
@@ -120,7 +135,7 @@
     </div>
 
     <div class="grid gap-6 lg:grid-cols-3">
-        <flux:card class="space-y-4 lg:col-span-2">
+        <flux:card class="space-y-4">
             <div class="flex items-center justify-between">
                 <div>
                     <flux:heading>Count details</flux:heading>
@@ -132,10 +147,6 @@
                 <div>
                     <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Count type</dt>
                     <dd class="text-sm font-medium">{{ $count->count_type->label() }}</dd>
-                </div>
-                <div>
-                    <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Warehouse</dt>
-                    <dd class="text-sm font-medium">{{ $count->warehouse?->name ?? '—' }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Snapshot</dt>
@@ -175,7 +186,74 @@
                 </div>
             </div>
         </flux:card>
+        <!-- // Adjustment approval & posting card -->
+        @unless ($hideSystemQuantities)
+            <flux:card class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <flux:heading>Adjustment approval &amp; posting</flux:heading>
+                        <flux:subheading>Review the linked adjustment workflow before it reaches the inventory ledger.</flux:subheading>
+                    </div>
+                    <flux:badge size="sm" :color="$adjustmentStatusColor">{{ $adjustmentStatus }}</flux:badge>
+                </div>
 
+                <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div class="rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">Documents</dt>
+                        <dd class="mt-1 text-sm font-semibold">{{ $count->adjustments->count() }}</dd>
+                    </div>
+                    <div class="rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">Pending approval</dt>
+                        <dd class="mt-1 text-sm font-semibold">{{ $pendingAdjustmentCount }}</dd>
+                    </div>
+                    <div class="rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">Approved</dt>
+                        <dd class="mt-1 text-sm font-semibold">{{ $approvedAdjustmentCount }}</dd>
+                    </div>
+                    <div class="rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">Posted</dt>
+                        <dd class="mt-1 text-sm font-semibold">{{ $postedAdjustmentCount }}</dd>
+                    </div>
+                </dl>
+
+                <div class="flex items-center justify-between border-t border-zinc-200 pt-3 text-sm dark:border-zinc-700">
+                    <span class="text-zinc-500 dark:text-zinc-400">Total adjustment value</span>
+                    <span class="font-mono font-semibold">{{ number_format($adjustmentValue, 2) }}</span>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    @if ($approvableAdjustmentCount > 0)
+                        <flux:button
+                            size="sm"
+                            variant="primary"
+                            icon="check"
+                            wire:click="approveCountAdjustments"
+                            wire:confirm="Approve all pending count adjustments assigned to you? Completed approvals post automatically."
+                        >
+                            Approve count adjustments ({{ $approvableAdjustmentCount }})
+                        </flux:button>
+                    @endif
+                    @if ($postableAdjustmentCount > 0)
+                        <flux:button
+                            size="sm"
+                            variant="primary"
+                            icon="arrow-down-tray"
+                            wire:click="$set('showPostAdjustmentsModal', true)"
+                        >
+                            Post count adjustments ({{ $postableAdjustmentCount }})
+                        </flux:button>
+                    @endif
+                    @if ($postedAdjustmentCount === $count->adjustments->count() && $count->adjustments->isNotEmpty())
+                        <flux:text class="self-center text-xs text-green-600 dark:text-green-400">
+                            All adjustments are posted to the inventory ledger.
+                        </flux:text>
+                    @endif
+                </div>
+            </flux:card>
+        @endunless
+
+        <!-- // Reconciliation card -->
+        @if($postableAdjustmentCount > 0 || $reconciliation)
         <flux:card class="space-y-4">
             <div class="flex items-center justify-between">
                 <flux:heading>Reconciliation</flux:heading>
@@ -233,10 +311,11 @@
                 @endif
             @endif
         </flux:card>
+        @endif
     </div>
 
     <flux:card class="space-y-4">
-        <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="flex items-center justify-between">
             <div>
                 <flux:heading>Count lines</flux:heading>
                 <flux:subheading>Search, review, and page through the counted items. Expected quantities include ledger movements since the snapshot.</flux:subheading>
@@ -338,130 +417,73 @@
     </flux:card>
 
     @unless ($hideSystemQuantities)
-        <div class="grid gap-6 lg:grid-cols-2">
-            <flux:card class="space-y-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <flux:heading>Variance analysis</flux:heading>
-                        <flux:subheading>{{ $openVariances->count() }} open variances.</flux:subheading>
-                    </div>
+        <flux:card class="space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <flux:heading>Variance analysis</flux:heading>
+                    <flux:subheading>{{ $openVariances->count() }} open variances.</flux:subheading>
                 </div>
+            </div>
 
-                <flux:table>
-                    <flux:table.columns>
-                        <flux:table.column>Item</flux:table.column>
-                        <flux:table.column>Type</flux:table.column>
-                        <flux:table.column align="end">Quantity</flux:table.column>
-                        <flux:table.column align="end">Value</flux:table.column>
-                        <flux:table.column>Tolerance</flux:table.column>
-                        <flux:table.column>Resolution</flux:table.column>
-                    </flux:table.columns>
-                    <flux:table.rows>
-                        @forelse ($count->variances as $variance)
-                            <flux:table.row :key="$variance->id">
-                                <flux:table.cell>{{ $variance->stockCountItem?->item?->name ?? '—' }}</flux:table.cell>
-                                <flux:table.cell>{{ $variance->variance_type->label() }}</flux:table.cell>
-                                <flux:table.cell align="end">{{ rtrim(rtrim($variance->quantity, '0'), '.') }}</flux:table.cell>
-                                <flux:table.cell align="end">{{ number_format((float) $variance->value, 2) }}</flux:table.cell>
-                                <flux:table.cell>
-                                    @if ($variance->tolerance_breached)
-                                        <flux:badge size="sm" color="red">Breached</flux:badge>
-                                    @else
-                                        <flux:badge size="sm" color="green">Within</flux:badge>
-                                    @endif
-                                </flux:table.cell>
-                                <flux:table.cell>
-                                    <flux:badge size="sm">{{ $variance->resolution->label() }}</flux:badge>
-                                    @if ($variance->adjustment)
-                                        <a href="{{ route('stocktaking.adjustments.show', $variance->adjustment) }}" wire:navigate class="ml-1 text-xs hover:underline">{{ $variance->adjustment->document_number }}</a>
-                                    @endif
-                                </flux:table.cell>
-                            </flux:table.row>
-                        @empty
-                            <flux:table.row>
-                                <flux:table.cell colspan="6" class="py-8 text-center text-zinc-500 dark:text-zinc-400">No variances have been identified.</flux:table.cell>
-                            </flux:table.row>
-                        @endforelse
-                    </flux:table.rows>
-                </flux:table>
-            </flux:card>
-
-            <flux:card class="space-y-4">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <flux:heading>Count adjustments</flux:heading>
-                        <flux:subheading>Process linked adjustments together; each approval still follows its own workflow.</flux:subheading>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        @if ($approvableAdjustmentCount > 0)
-                            <flux:button
-                                size="sm"
-                                variant="primary"
-                                icon="check"
-                                wire:click="approveCountAdjustments"
-                                wire:confirm="Approve all pending count adjustments assigned to you? Completed approvals post automatically."
-                            >
-                                Approve count adjustments ({{ $approvableAdjustmentCount }})
-                            </flux:button>
-                        @endif
-                        @if ($postableAdjustmentCount > 0)
-                            <flux:button
-                                size="sm"
-                                variant="primary"
-                                icon="arrow-down-tray"
-                                wire:click="postCountAdjustments"
-                                wire:confirm="Post all count adjustments you are authorized to post? Each adjustment posts independently."
-                            >
-                                Post count adjustments ({{ $postableAdjustmentCount }})
-                            </flux:button>
-                        @endif
-                    </div>
+            <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+                <flux:input
+                    wire:model.live.debounce.300ms="varianceSearch"
+                    placeholder="Search variance item or code"
+                    icon="magnifying-glass"
+                    aria-label="Search variance analysis"
+                />
+                <div>
+                    <flux:select wire:model.live="variancePerPage" aria-label="Variance rows per page">
+                        <option value="10">10 rows</option>
+                        <option value="25">25 rows</option>
+                        <option value="50">50 rows</option>
+                    </flux:select>
+                    @error('variancePerPage')
+                        <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                    @enderror
                 </div>
+            </div>
 
-                @if ($adjustmentActionErrors !== [])
-                    <ul class="space-y-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" role="alert">
-                        @foreach ($adjustmentActionErrors as $adjustmentActionError)
-                            <li>{{ $adjustmentActionError }}</li>
-                        @endforeach
-                    </ul>
-                @endif
-
-                <flux:table>
-                    <flux:table.columns>
-                        <flux:table.column>Number</flux:table.column>
-                        <flux:table.column class="hidden sm:table-cell">Type</flux:table.column>
-                        <flux:table.column align="end">Value</flux:table.column>
-                        <flux:table.column>Status</flux:table.column>
-                    </flux:table.columns>
-                    <flux:table.rows>
-                        @forelse ($count->adjustments as $adjustment)
-                            <flux:table.row :key="$adjustment->id">
-                                <flux:table.cell variant="strong">
-                                    <a href="{{ route('stocktaking.adjustments.show', $adjustment) }}" wire:navigate class="hover:underline">{{ $adjustment->document_number }}</a>
-                                    <span class="block text-xs font-normal text-zinc-500 dark:text-zinc-400 sm:hidden">{{ $adjustment->adjustment_type->label() }}</span>
-                                </flux:table.cell>
-                                <flux:table.cell class="hidden sm:table-cell">{{ $adjustment->adjustment_type->label() }}</flux:table.cell>
-                                <flux:table.cell align="end">{{ number_format((float) $adjustment->total_value, 2) }}</flux:table.cell>
-                                <flux:table.cell>
-                                    <flux:badge size="sm" :color="match ($adjustment->status) {
-                                        App\Enums\AdjustmentStatus::Draft => 'zinc',
-                                        App\Enums\AdjustmentStatus::PendingApproval => 'blue',
-                                        App\Enums\AdjustmentStatus::Approved => 'amber',
-                                        App\Enums\AdjustmentStatus::Posted => 'green',
-                                        App\Enums\AdjustmentStatus::Reversed => 'purple',
-                                        App\Enums\AdjustmentStatus::Cancelled => 'red',
-                                    }">{{ $adjustment->status->label() }}</flux:badge>
-                                </flux:table.cell>
-                            </flux:table.row>
-                        @empty
-                            <flux:table.row>
-                                <flux:table.cell colspan="4" class="py-8 text-center text-zinc-500 dark:text-zinc-400">No adjustments have been raised from this count.</flux:table.cell>
-                            </flux:table.row>
-                        @endforelse
-                    </flux:table.rows>
-                </flux:table>
-            </flux:card>
-        </div>
+            <flux:table :paginate="$variances">
+                <flux:table.columns>
+                    <flux:table.column>Item</flux:table.column>
+                    <flux:table.column>Type</flux:table.column>
+                    <flux:table.column align="end">Quantity</flux:table.column>
+                    <flux:table.column align="end">Value</flux:table.column>
+                    <flux:table.column>Tolerance</flux:table.column>
+                    <flux:table.column>Resolution</flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @forelse ($variances as $variance)
+                        <flux:table.row :key="$variance->id">
+                            <flux:table.cell>{{ $variance->stockCountItem?->item?->name ?? '—' }}</flux:table.cell>
+                            <flux:table.cell>{{ $variance->variance_type->label() }}</flux:table.cell>
+                            <flux:table.cell align="end">{{ rtrim(rtrim($variance->quantity, '0'), '.') }}</flux:table.cell>
+                            <flux:table.cell align="end">{{ number_format((float) $variance->value, 2) }}</flux:table.cell>
+                            <flux:table.cell>
+                                @if ($variance->tolerance_breached)
+                                    <flux:badge size="sm" color="red">Breached</flux:badge>
+                                @else
+                                    <flux:badge size="sm" color="green">Within</flux:badge>
+                                @endif
+                            </flux:table.cell>
+                            <flux:table.cell>
+                                <flux:badge size="sm">{{ $variance->resolution->label() }}</flux:badge>
+                                @if ($variance->adjustment)
+                                    <a href="{{ route('stocktaking.adjustments.show', $variance->adjustment) }}" wire:navigate class="ml-1 text-xs hover:underline">{{ $variance->adjustment->document_number }}</a>
+                                @endif
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @empty
+                        <flux:table.row>
+                            <flux:table.cell colspan="6" class="py-8 text-center text-zinc-500 dark:text-zinc-400">
+                                {{ $varianceSearch !== '' ? 'No variances match your search.' : 'No variances have been identified.' }}
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @endforelse
+                </flux:table.rows>
+            </flux:table>
+        </flux:card>
     @endunless
 
     <flux:modal wire:model="showCountModal" class="md:w-[64rem]">
@@ -538,23 +560,29 @@
                 </p>
             </div>
 
-            @if ($uploadSummary !== '')
-                <div class="rounded-md bg-zinc-100 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{{ $uploadSummary }}</div>
-            @endif
-
-            @if ($uploadErrors !== [])
-                <div class="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                    <ul class="list-disc space-y-1 pl-5">
-                        @foreach ($uploadErrors as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
             <div class="flex justify-end gap-2 pt-2">
                 <flux:button type="button" variant="ghost" wire:click="$set('showUploadModal', false)">Close</flux:button>
                 <flux:button type="button" variant="primary" icon="arrow-up-tray" wire:click="importCounts">Upload counts</flux:button>
+            </div>
+        </div>
+    </flux:modal>
+
+    <flux:modal wire:model="showPostAdjustmentsModal" class="md:w-[30rem]">
+        <div class="space-y-5">
+            <div>
+                <flux:heading size="lg">Post count adjustments</flux:heading>
+                <flux:subheading>
+                    Post {{ $postableAdjustmentCount }} {{ \Illuminate\Support\Str::plural('adjustment', $postableAdjustmentCount) }} to the inventory ledger? Approved adjustments must pass all required checks before posting.
+                </flux:subheading>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2">
+                <flux:button type="button" variant="ghost" wire:click="$set('showPostAdjustmentsModal', false)">
+                    Cancel
+                </flux:button>
+                <flux:button type="button" variant="primary" icon="arrow-down-tray" wire:click="postCountAdjustments">
+                    Confirm posting
+                </flux:button>
             </div>
         </div>
     </flux:modal>

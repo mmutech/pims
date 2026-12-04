@@ -10,6 +10,7 @@ new class extends Component
 {
     public string $name = '';
     public string $email = '';
+    public bool $showUpdateModal = false;
 
     /**
      * Mount the component.
@@ -39,6 +40,7 @@ new class extends Component
         }
 
         $user->save();
+        $this->showUpdateModal = false;
 
         $this->dispatch('profile-updated', name: $user->name);
     }
@@ -68,7 +70,7 @@ new class extends Component
         <flux:subheading>Update the name and email address shown on your account.</flux:subheading>
     </header>
 
-    <form wire:submit="updateProfileInformation" class="space-y-5">
+    <form class="space-y-5">
         <div class="grid gap-5 sm:grid-cols-2">
             <flux:input
                 wire:model="name"
@@ -121,7 +123,21 @@ new class extends Component
                 </span>
             </x-action-message>
 
-            <flux:button type="submit" variant="primary" icon="check">Save changes</flux:button>
+            <flux:button type="button" variant="primary" icon="check" wire:click="$set('showUpdateModal', true)">Save changes</flux:button>
         </div>
     </form>
+
+    <flux:modal wire:model="showUpdateModal" class="md:w-[30rem]">
+        <div class="space-y-5">
+            <div>
+                <flux:heading size="lg">Confirm profile update</flux:heading>
+                <flux:subheading>Save the name and email address changes to your account?</flux:subheading>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2">
+                <flux:button type="button" variant="ghost" wire:click="$set('showUpdateModal', false)">Cancel</flux:button>
+                <flux:button type="button" variant="primary" icon="check" wire:click="updateProfileInformation">Confirm update</flux:button>
+            </div>
+        </div>
+    </flux:modal>
 </section>

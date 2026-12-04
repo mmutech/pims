@@ -19,8 +19,9 @@ class UserSeeder extends Seeder
         $finance = Department::where('code', 'DEPT-FIN')->first();
         $procurement = Department::where('code', 'DEPT-PROC')->first();
         $techCostCenter = CostCenter::where('code', 'CC-TECH-01')->first();
-        $lagosCentral = Warehouse::where('code', 'WH-LAG-CENTRAL')->first();
-        $josCentral = Warehouse::where('code', 'WH-ABJ-CENTRAL')->first();
+        $centralStore = Warehouse::where('code', 'CENTRAL-STORE-JEDC')->first();
+        $josCentral = Warehouse::where('code', 'JO-REGIONAL-STORE')->first();
+        $tudunWada = Warehouse::where('code', 'TW-JO-STORE')->first();
 
         $users = [
             [
@@ -74,24 +75,24 @@ class UserSeeder extends Seeder
             ],
             [
                 'email' => 'inventory.officer@jedplc.com',
-                'name' => 'Lagos Inventory Officer',
+                'name' => 'JEDC Inventory Officer',
                 'employee_number' => 'EMP-0006',
                 'job_title' => 'Inventory Officer',
                 'role' => 'Inventory Officer',
                 'department_id' => $tech?->id,
                 'cost_center_id' => $techCostCenter?->id,
-                'warehouse' => $lagosCentral,
+                'warehouse' => $centralStore,
                 'access_level' => WarehouseAccessLevel::Manage,
             ],
             [
                 'email' => 'store.officer@jedplc.com',
-                'name' => 'Lagos Store Officer',
+                'name' => 'Tudun Wada Store Officer',
                 'employee_number' => 'EMP-0007',
                 'job_title' => 'Store Officer',
                 'role' => 'Store Officer',
                 'department_id' => $tech?->id,
                 'cost_center_id' => $techCostCenter?->id,
-                'warehouse' => $lagosCentral,
+                'warehouse' => $tudunWada,
                 'access_level' => WarehouseAccessLevel::Operate,
             ],
             [
@@ -123,7 +124,7 @@ class UserSeeder extends Seeder
             ],
             [
                 'email' => 'jos.manager@jedplc.com',
-                'name' => 'jos Inventory Officer',
+                'name' => 'Jos Metro Inventory Officer',
                 'employee_number' => 'EMP-0011',
                 'job_title' => 'Inventory Officer',
                 'role' => 'Inventory Officer',
@@ -140,7 +141,7 @@ class UserSeeder extends Seeder
                 'role' => 'Quality Inspector',
                 'department_id' => $tech?->id,
                 'cost_center_id' => $techCostCenter?->id,
-                'warehouse' => $lagosCentral,
+                'warehouse' => $tudunWada,
                 'access_level' => WarehouseAccessLevel::Operate,
             ],
         ];

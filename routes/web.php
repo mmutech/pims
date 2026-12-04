@@ -125,7 +125,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->middleware('can:'.Permissions::DASHBOARD_VIEW)
         ->name('dashboard');
 
-    Route::view('profile', 'profile')
+    Route::view('profile', 'profile', ['title' => 'Profile'])
         ->name('profile');
 
     Route::prefix('organization')->name('organization.')->group(function (): void {

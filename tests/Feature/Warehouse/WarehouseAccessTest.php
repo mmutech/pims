@@ -32,7 +32,7 @@ it('grants access at the requested level', function () {
     $actor = User::factory()->superAdmin()->create();
 
     $manager = User::factory()
-        ->withRole('Warehouse Manager')
+        ->withRole('Inventory Officer')
         ->create();
 
     app(WarehouseService::class)->grantAccess(

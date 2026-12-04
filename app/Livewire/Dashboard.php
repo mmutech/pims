@@ -85,6 +85,15 @@ class Dashboard extends Component
 
         $metrics = app(DashboardMetricsService::class);
 
+        $userRole = $user->getRoleNames()->first() ?? 'Team member';
+        $warehouseCount = $user->can('viewAny', Warehouse::class) ? (clone $warehouses)->count() : 0;
+
+        $warehouseScope = match (true) {
+            ! $user->can('viewAny', Warehouse::class) => 'No warehouse scope',
+            $user->hasGlobalAccess() => 'All warehouses',
+            default => $warehouseCount.' '.($warehouseCount === 1 ? 'warehouse' : 'warehouses').' assigned',
+        };
+
         return view('livewire.dashboard', [
             'stats' => $stats,
             'kpis' => $metrics->cards($user),
@@ -92,6 +101,8 @@ class Dashboard extends Component
             'recentActivity' => $recentActivity,
             'warehouseSummary' => $warehouseSummary,
             'lowStockItems' => $lowStockItems,
+            'userRole' => $userRole,
+            'warehouseScope' => $warehouseScope,
         ]);
     }
 

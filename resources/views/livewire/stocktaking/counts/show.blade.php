@@ -39,7 +39,7 @@
     @php($countProgress = $lineTotal > 0 ? (int) round(($countedTotal / $lineTotal) * 100) : 0)
 
     <section class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-        <div class="bg-gradient-to-r from-navy-950 via-navy-900 to-navy-800 px-6 py-6 text-white sm:px-8">
+        <div class="bg-navy-900 px-6 py-6 text-white sm:px-8">
             <div class="flex flex-wrap items-start justify-between gap-5">
                 <div class="min-w-0">
                     <p class="text-xs font-semibold uppercase tracking-[0.16em] text-navy-200">Stock count</p>

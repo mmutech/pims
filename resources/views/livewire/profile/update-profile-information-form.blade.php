@@ -62,54 +62,66 @@ new class extends Component
     }
 }; ?>
 
-<section>
+<section class="space-y-5">
     <header>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-            {{ __('Profile Information') }}
-        </h2>
-
-        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ __("Update your account's profile information and email address.") }}
-        </p>
+        <flux:heading>Profile information</flux:heading>
+        <flux:subheading>Update the name and email address shown on your account.</flux:subheading>
     </header>
 
-    <form wire:submit="updateProfileInformation" class="mt-6 space-y-6">
-        <div>
-            <x-input-label for="name" :value="__('Name')" />
-            <x-text-input wire:model="name" id="name" name="name" type="text" class="mt-1 block w-full" required autofocus autocomplete="name" />
-            <x-input-error class="mt-2" :messages="$errors->get('name')" />
+    <form wire:submit="updateProfileInformation" class="space-y-5">
+        <div class="grid gap-5 sm:grid-cols-2">
+            <flux:input
+                wire:model="name"
+                id="name"
+                label="Full name"
+                type="text"
+                icon="user"
+                required
+                autofocus
+                autocomplete="name"
+            />
+
+            <flux:input
+                wire:model="email"
+                id="email"
+                label="Email address"
+                type="email"
+                icon="envelope"
+                required
+                autocomplete="username"
+            />
         </div>
 
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input wire:model="email" id="email" name="email" type="email" class="mt-1 block w-full" required autocomplete="username" />
-            <x-input-error class="mt-2" :messages="$errors->get('email')" />
+        @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! auth()->user()->hasVerifiedEmail())
+            <flux:callout color="amber" icon="exclamation-triangle">
+                <flux:callout.heading>Your email address is unverified.</flux:callout.heading>
+                <flux:callout.text>
+                    Verify your address to receive password resets and important account alerts.
+                </flux:callout.text>
 
-            @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! auth()->user()->hasVerifiedEmail())
-                <div>
-                    <p class="text-sm mt-2 text-gray-800 dark:text-gray-200">
-                        {{ __('Your email address is unverified.') }}
+                <x-slot name="actions">
+                    <flux:button size="sm" variant="ghost" wire:click.prevent="sendVerification">
+                        Click here to re-send the verification email.
+                    </flux:button>
+                </x-slot>
+            </flux:callout>
 
-                        <button wire:click.prevent="sendVerification" class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-navy-900 dark:hover:text-navy-200 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-navy-600 dark:focus:ring-navy-400 dark:focus:ring-offset-zinc-900">
-                            {{ __('Click here to re-send the verification email.') }}
-                        </button>
-                    </p>
-
-                    @if (session('status') === 'verification-link-sent')
-                        <p class="mt-2 font-medium text-sm text-green-600 dark:text-green-400">
-                            {{ __('A new verification link has been sent to your email address.') }}
-                        </p>
-                    @endif
-                </div>
+            @if (session('status') === 'verification-link-sent')
+                <flux:callout color="green" icon="check-circle">
+                    <flux:callout.text>A new verification link has been sent to your email address.</flux:callout.text>
+                </flux:callout>
             @endif
-        </div>
+        @endif
 
-        <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
-
-            <x-action-message class="me-3" on="profile-updated">
-                {{ __('Saved.') }}
+        <div class="flex flex-wrap items-center justify-end gap-3 border-t border-zinc-100 pt-5 dark:border-white/10">
+            <x-action-message on="profile-updated" class="text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                <span class="inline-flex items-center gap-1.5">
+                    <flux:icon name="check-circle" variant="micro" class="size-4" />
+                    Saved.
+                </span>
             </x-action-message>
+
+            <flux:button type="submit" variant="primary" icon="check">Save changes</flux:button>
         </div>
     </form>
 </section>

@@ -29,9 +29,10 @@
 └──────────────────────────────┴────────────────────────────────┘
 ```
 
-- Sidebar groups mirror the required navigation. Future-phase items are visible but disabled with a phase badge; implemented items are links.
-- Header: sidebar toggle, breadcrumbs, global search (future phase), appearance toggle, user dropdown (profile, logout).
-- Footer: app version and environment badge.
+- Sidebar groups mirror the required navigation. Future-phase items are visible but disabled with a phase badge; implemented items are links. The sidebar is sticky on desktop and becomes an off-canvas overlay below the `lg` breakpoint, opened from the header toggle.
+- Header: static/sticky top bar with sidebar toggle (mobile), breadcrumbs (single trailing crumb on mobile, full trail from `sm`), appearance toggle, and user dropdown (profile, logout). It stays pinned while the page scrolls and uses a translucent backdrop blur.
+- Main content: centred, width-capped at 1600 px, with responsive padding; the footer is rendered inside the main column.
+- Footer: copyright line and system descriptor.
 
 ## 3. Navigation map
 
@@ -85,7 +86,16 @@
 
 ### 4.1 Dashboard
 
-Summary cards: warehouses, items, suppliers, projects, users, active stock dimensions (0 until Phase 5), pending approvals (0 until Phase 2). Foundation activity list (last 8 changes), quick links, organization snapshot. No fabricated inventory values before the ledger exists; inventory cards show "Available from Phase 5".
+Responsive overview composed of:
+
+- **Hero strip:** greeting with date, current role, warehouse scope, and permission-gated quick actions (Stock counts, Purchase orders, My approvals, Report centre).
+- **Key performance indicators:** permission-gated tiles for inventory value, expiring and slow-moving stock, open purchase orders, project consumption MTD, and pending approvals; each tile links to its report.
+- **Stock movement:** six-month inbound/outbound bar chart with axis ticks, legend, and an accessible data list; shows an empty state when no movements are posted.
+- **Recent activity:** last eight audit entries for `audit.view` holders, with event icons and relative timestamps.
+- **Warehouse overview / Reorder watchlist:** scoped warehouses with location and access counts, plus catalog items carrying a reorder threshold; rows link to their detail screens.
+- **Workspace at a glance:** compact links to the organization, catalog, supplier and administration counters the role can view.
+
+All figures respect warehouse, project and business-unit scope; empty or unavailable data renders an explanation rather than invented values.
 
 ### 4.2 Master data list pattern
 
@@ -208,7 +218,7 @@ The sidebar shows an expandable **Approvals** group to users with `workflow.requ
 
 ### 4A.6 Dashboard
 
-Adds an **Awaiting Approval** card for users who can act, linking to My Approvals; the value comes from `ApprovalEngine::pendingFor()`.
+Adds an **Awaiting Approval** card for users who can act, linking to My Approvals; the value comes from `ApprovalEngine::pendingFor()`. The same figure appears in the **Workspace at a glance** links.
 
 ## 4B. Phase 3 procurement screens (implemented)
 
@@ -435,15 +445,15 @@ Routes: `reports.index`, `reports.inventory`, `reports.procurement`, `reports.wa
 - **Unsaved changes**: warn on close when dirty (future enhancement; Phase 1 disables backdrop close on dirty forms where feasible).
 - **Search**: debounced 300 ms; server-side; resets pagination.
 - **Filters**: URL-persisted where useful (`#[Url]`), reset button.
-- **Bulk actions**: not offered for approvals or posting; safe bulk deactivate in later phases.
+- **Bulk actions**: not offered for approvals. Stock adjustments support selecting and posting multiple eligible documents from the list, with per-document results; safe bulk deactivation is a later phase.
 
 ## 6. Responsive behaviour
 
 | Breakpoint | Behaviour |
 |------------|-----------|
-| ≥ 1280 px | Persistent sidebar, 4-column cards, full tables |
-| 768–1279 px | Collapsible sidebar, 2-column cards, horizontal table scroll |
-| < 768 px | Overlay sidebar, stacked cards, stacked form fields, sticky primary action, tables scroll |
+| ≥ 1280 px | Persistent sidebar, sticky header, 4-column cards, full tables |
+| 768–1279 px | Collapsible/overlay sidebar, sticky header with full breadcrumb trail, 2-column cards, horizontal table scroll |
+| < 768 px | Off-canvas overlay sidebar, sticky header with toggle and trailing breadcrumb only, stacked cards, stacked form fields, sticky primary action, tables scroll |
 
 ## 7. Accessibility and content
 

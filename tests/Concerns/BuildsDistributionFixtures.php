@@ -57,8 +57,8 @@ trait BuildsDistributionFixtures
             DocumentSequenceSeeder::class,
         ]);
 
-        $this->makeProcurementFlow('material_requisition', 'Warehouse Manager');
-        $this->makeProcurementFlow('stock_transfer', 'Warehouse Manager');
+        $this->makeProcurementFlow('material_requisition', 'Inventory Officer');
+        $this->makeProcurementFlow('stock_transfer', 'Inventory Officer');
     }
 
     /**
@@ -95,7 +95,7 @@ trait BuildsDistributionFixtures
             ->create();
 
         $warehouseManager = User::factory()
-            ->withRole('Warehouse Manager')
+            ->withRole('Inventory Officer')
             ->create();
 
         $destinationOfficer = User::factory()

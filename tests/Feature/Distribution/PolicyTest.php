@@ -133,7 +133,7 @@ it('prevents the returner or creator from assessing a material return', function
     $context = $this->makeDistributionContext(stock: '100.0000');
     $issue = $this->postedRequisitionIssue($context, '10.0000');
     $returner = $this->makeDistributionUser('Store Officer', $context, $context['warehouse']);
-    $creator = $this->makeDistributionUser('Warehouse Manager', $context, $context['warehouse']);
+    $creator = $this->makeDistributionUser('Inventory Officer', $context, $context['warehouse']);
 
     $returnedByReturner = $this->makeMaterialReturn($issue, $context, '2.0000', MaterialCondition::Good, [
         'returned_by' => $returner->id,

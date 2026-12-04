@@ -164,3 +164,25 @@ it('cancels a draft adjustment without touching stock', function () {
         ->and($cancelled->cancelled_at)->not->toBeNull()
         ->and((string) $this->inventoryBalanceFor($context)->on_hand_quantity)->toBe('100.0000');
 });
+
+it('posts several adjustments in one batch and reports documents that cannot post', function () {
+    $context = $this->makeStocktakingContext(stock: '100.0000', unitCost: '100.0000');
+
+    $first = $this->makeStockAdjustment($context, '5.0000', autoSubmit: true);
+    $second = $this->makeStockAdjustment($context, '7.0000', autoSubmit: true);
+    $pending = $this->makeStockAdjustment($context, '20.0000', autoSubmit: true);
+
+    $result = app(StockAdjustmentService::class)->postMany(
+        [$first->id, $second->id, $pending->id],
+        $context['warehouse_manager'],
+    );
+
+    expect($result->postedCount())->toBe(2)
+        ->and($result->failedCount())->toBe(1)
+        ->and($result->hasErrors())->toBeTrue()
+        ->and($result->errors[0])->toContain($pending->document_number)
+        ->and($first->refresh()->status)->toBe(AdjustmentStatus::Posted)
+        ->and($second->refresh()->status)->toBe(AdjustmentStatus::Posted)
+        ->and($pending->refresh()->status)->toBe(AdjustmentStatus::PendingApproval)
+        ->and((string) $this->inventoryBalanceFor($context)->on_hand_quantity)->toBe('112.0000');
+});

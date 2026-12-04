@@ -14,13 +14,42 @@
     </head>
     <body class="min-h-dvh bg-zinc-50 text-zinc-800 antialiased dark:bg-zinc-900 dark:text-zinc-200">
         <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-zinc-900 focus:shadow-lg dark:focus:bg-zinc-800 dark:focus:text-white">Skip to content</a>
-        <flux:sidebar sticky collapsible="mobile" class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
-            <flux:sidebar.brand name="{{ config('app.name') }}" href="{{ route('dashboard') }}" wire:navigate>
-                <x-slot name="logo" class="relative flex aspect-square size-6 items-center justify-center rounded-md bg-navy-900 text-white">
-                    <flux:icon name="cube" variant="micro" class="size-4" />
-                    <span aria-hidden="true" class="absolute -bottom-0.5 -end-0.5 size-2 rounded-full bg-secondary-400 ring-2 ring-zinc-50 dark:ring-zinc-900"></span>
-                </x-slot>
-            </flux:sidebar.brand>
+
+        @php
+            $user = auth()->user();
+            $initials = str($user->name)
+                ->explode(' ')
+                ->filter()
+                ->map(fn ($part) => str($part)->substr(0, 1))
+                ->take(2)
+                ->implode('');
+
+            $breadcrumbs = collect(explode('.', request()->route()?->getName() ?? 'dashboard'))
+                ->reject(fn (string $segment): bool => in_array($segment, ['index', 'show', 'create', 'edit'], true))
+                ->map(fn (string $segment): string => str($segment)->headline()->toString())
+                ->filter()
+                ->values();
+
+            if ($breadcrumbs->isEmpty()) {
+                $breadcrumbs = collect(['Dashboard']);
+            }
+        @endphp
+
+        <flux:sidebar sticky collapsible="mobile" class="border-e border-zinc-200/80 bg-white/95 dark:border-zinc-800 dark:bg-zinc-900">
+            <a
+                href="{{ route('dashboard') }}"
+                wire:navigate
+                class="mx-1 flex items-center gap-3 rounded-xl border border-zinc-200/80 bg-white p-3 shadow-xs transition hover:border-zinc-300 hover:shadow-sm dark:border-zinc-700/70 dark:bg-zinc-800/60 dark:hover:border-zinc-600"
+            >
+                <span class="relative grid size-10 shrink-0 place-items-center rounded-xl bg-navy-900 text-white shadow-sm dark:bg-navy-700">
+                    <flux:icon name="cube" variant="micro" class="size-5" />
+                    <span aria-hidden="true" class="absolute -bottom-1 -end-1 size-2.5 rounded-full bg-secondary-400 ring-2 ring-white dark:ring-zinc-800"></span>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ config('app.name') }}</span>
+                    <span class="block truncate text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Procurement &amp; Inventory</span>
+                </span>
+            </a>
 
             <flux:sidebar.nav>
                 @can('dashboard.view')
@@ -214,58 +243,105 @@
 
             <flux:spacer />
 
-            <flux:dropdown position="top" align="start">
-                <flux:sidebar.profile :name="auth()->user()->name" :initials="str(auth()->user()->name)->explode(' ')->map(fn ($part) => str($part)->substr(0, 1))->take(2)->implode('')" />
-                <flux:menu>
-                    <flux:menu.item icon="user-circle" :href="route('profile')" wire:navigate>My Profile</flux:menu.item>
-                    <flux:menu.separator />
-                    <form method="POST" action="{{ route('logout') }}" class="w-full">
-                        @csrf
-                        <flux:menu.item as="button" type="submit" icon="arrow-right-start-on-rectangle" class="w-full">Log Out</flux:menu.item>
-                    </form>
-                </flux:menu>
-            </flux:dropdown>
+            <div class="border-t border-zinc-200/80 pt-3 dark:border-zinc-800">
+                <flux:dropdown position="top" align="start">
+                    <flux:profile
+                        :name="$user->name"
+                        :initials="$initials"
+                        class="w-full rounded-xl px-2 py-2 hover:bg-zinc-100 dark:hover:bg-white/5"
+                    />
+                    <flux:menu>
+                        <flux:menu.heading>{{ $user->email }}</flux:menu.heading>
+                        <flux:menu.separator />
+                        <flux:menu.item icon="user-circle" :href="route('profile')" wire:navigate>My Profile</flux:menu.item>
+                        <flux:menu.separator />
+                        <form method="POST" action="{{ route('logout') }}" class="w-full">
+                            @csrf
+                            <flux:menu.item as="button" type="submit" icon="arrow-right-start-on-rectangle" class="w-full">Log Out</flux:menu.item>
+                        </form>
+                    </flux:menu>
+                </flux:dropdown>
+            </div>
         </flux:sidebar>
 
-        <flux:header class="border-b border-zinc-200 bg-white/80 backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/80">
-            <flux:sidebar.toggle class="lg:hidden" icon="bars-3" inset="left" />
+        <flux:header sticky class="border-b border-zinc-200/80 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/90">
+            <div class="flex min-h-14 w-full min-w-0 items-center gap-1.5 sm:gap-3">
+                <flux:sidebar.toggle class="lg:hidden" icon="bars-3" />
 
-            <div class="flex min-w-0 items-center gap-2">
-                <span class="text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ config('app.name') }}</span>
-                <span class="text-zinc-300 dark:text-zinc-600">/</span>
-                <span class="truncate text-sm font-semibold text-zinc-800 dark:text-zinc-100">
-                    {{ str(request()->route()?->getName() ?? 'Dashboard')->before('.index')->replace('.', ' / ')->headline() }}
-                </span>
+                <span class="mx-1 hidden h-6 w-px shrink-0 bg-zinc-200 sm:block dark:bg-zinc-700" aria-hidden="true"></span>
+
+                <nav aria-label="Breadcrumb" class="min-w-0 flex-1">
+                    <ol class="flex min-w-0 items-center gap-1.5">
+                        <li class="hidden shrink-0 sm:block">
+                            <a
+                                href="{{ route('dashboard') }}"
+                                wire:navigate
+                                class="flex size-7 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/5 dark:hover:text-zinc-200"
+                                aria-label="Dashboard"
+                            >
+                                <flux:icon name="home" variant="micro" class="size-4" />
+                            </a>
+                        </li>
+
+                        @foreach ($breadcrumbs as $crumb)
+                            <li class="hidden shrink-0 sm:block" aria-hidden="true">
+                                <flux:icon name="chevron-right" variant="micro" class="size-3.5 text-zinc-400 dark:text-zinc-500" />
+                            </li>
+                            <li @class(['min-w-0', 'hidden sm:block' => ! $loop->last])>
+                                <span @class([
+                                    'block truncate text-sm',
+                                    'text-zinc-500 dark:text-zinc-400' => ! $loop->last,
+                                    'font-semibold text-zinc-900 dark:text-zinc-100' => $loop->last,
+                                ])>{{ $crumb }}</span>
+                            </li>
+                        @endforeach
+                    </ol>
+                </nav>
+
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button variant="ghost" square icon="sun" aria-label="Change appearance" />
+                    <flux:menu>
+                        <flux:menu.radio.group>
+                            <flux:menu.radio x-on:click="$flux.appearance = 'light'">Light</flux:menu.radio>
+                            <flux:menu.radio x-on:click="$flux.appearance = 'dark'">Dark</flux:menu.radio>
+                            <flux:menu.radio x-on:click="$flux.appearance = 'system'">System</flux:menu.radio>
+                        </flux:menu.radio.group>
+                    </flux:menu>
+                </flux:dropdown>
+
+                <span class="hidden h-6 w-px shrink-0 bg-zinc-200 sm:block dark:bg-zinc-700" aria-hidden="true"></span>
+
+                <flux:dropdown position="bottom" align="end">
+                    <flux:profile
+                        :name="$user->name"
+                        :initials="$initials"
+                        class="rounded-lg p-1 hover:bg-zinc-100 sm:p-1.5 dark:hover:bg-white/5 [&>span]:hidden sm:[&>span]:block"
+                    />
+                    <flux:menu class="min-w-56">
+                        <flux:menu.heading>{{ $user->email }}</flux:menu.heading>
+                        <flux:menu.separator />
+                        <flux:menu.item icon="user-circle" :href="route('profile')" wire:navigate>My Profile</flux:menu.item>
+                        <flux:menu.separator />
+                        <form method="POST" action="{{ route('logout') }}" class="w-full">
+                            @csrf
+                            <flux:menu.item as="button" type="submit" icon="arrow-right-start-on-rectangle" class="w-full">Log Out</flux:menu.item>
+                        </form>
+                    </flux:menu>
+                </flux:dropdown>
             </div>
-
-            <flux:spacer />
-
-            <flux:dropdown position="bottom" align="end">
-                <flux:button variant="ghost" square icon="sun" aria-label="Change appearance" />
-                <flux:menu>
-                    <flux:menu.radio.group>
-                        <flux:menu.radio x-on:click="$flux.appearance = 'light'">Light</flux:menu.radio>
-                        <flux:menu.radio x-on:click="$flux.appearance = 'dark'">Dark</flux:menu.radio>
-                        <flux:menu.radio x-on:click="$flux.appearance = 'system'">System</flux:menu.radio>
-                    </flux:menu.radio.group>
-                </flux:menu>
-            </flux:dropdown>
-
-            <flux:dropdown position="bottom" align="end">
-                <flux:profile :name="auth()->user()->name" :initials="str(auth()->user()->name)->explode(' ')->map(fn ($part) => str($part)->substr(0, 1))->take(2)->implode('')" />
-                <flux:menu>
-                    <flux:menu.item icon="user-circle" :href="route('profile')" wire:navigate>My Profile</flux:menu.item>
-                    <flux:menu.separator />
-                    <form method="POST" action="{{ route('logout') }}" class="w-full">
-                        @csrf
-                        <flux:menu.item as="button" type="submit" icon="arrow-right-start-on-rectangle" class="w-full">Log Out</flux:menu.item>
-                    </form>
-                </flux:menu>
-            </flux:dropdown>
         </flux:header>
 
         <flux:main role="main" id="main-content" tabindex="-1">
-            {{ $slot }}
+            <div class="mx-auto w-full max-w-[1600px]">
+                {{ $slot }}
+
+                <footer class="mt-12 border-t border-zinc-200/70 pt-5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                    <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                        <p>&copy; {{ now()->year }} {{ config('app.name') }}. All rights reserved.</p>
+                        <p class="text-zinc-400 dark:text-zinc-400">Procurement &amp; Inventory Management System</p>
+                    </div>
+                </footer>
+            </div>
         </flux:main>
 
         @fluxScripts

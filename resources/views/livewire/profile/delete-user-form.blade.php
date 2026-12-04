@@ -8,6 +8,8 @@ new class extends Component
 {
     public string $password = '';
 
+    public bool $showDeleteModal = false;
+
     /**
      * Delete the currently authenticated user.
      */
@@ -23,57 +25,54 @@ new class extends Component
     }
 }; ?>
 
-<section class="space-y-6">
-    <header>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-            {{ __('Delete Account') }}
-        </h2>
+<section class="space-y-4">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex items-start gap-3">
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-rose-100 text-rose-600 ring-1 ring-rose-200/80 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/20">
+                <flux:icon name="trash" variant="outline" class="size-5" />
+            </span>
+            <div class="min-w-0">
+                <flux:heading>Delete account</flux:heading>
+                <flux:subheading>Remove your account from active sign-in access.</flux:subheading>
+            </div>
+        </div>
 
-        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
-        </p>
-    </header>
+        <flux:button variant="danger" icon="trash" wire:click="$set('showDeleteModal', true)">
+            Delete account
+        </flux:button>
+    </div>
 
-    <x-danger-button
-        x-data=""
-        x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')"
-    >{{ __('Delete Account') }}</x-danger-button>
+    <p class="max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+        This account will be soft deleted and removed from active sign-in access. Historical records that reference it will remain available to authorized administrators.
+    </p>
 
-    <x-modal name="confirm-user-deletion" :show="$errors->isNotEmpty()" focusable>
-        <form wire:submit="deleteUser" class="p-6">
-
-            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-                {{ __('Are you sure you want to delete your account?') }}
-            </h2>
-
-            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
-            </p>
-
-            <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
-
-                <x-text-input
-                    wire:model="password"
-                    id="password"
-                    name="password"
-                    type="password"
-                    class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}"
-                />
-
-                <x-input-error :messages="$errors->get('password')" class="mt-2" />
+    <flux:modal wire:model="showDeleteModal" class="md:w-[30rem]">
+        <form wire:submit="deleteUser" class="space-y-5">
+            <div>
+                <flux:heading size="lg">Are you sure you want to delete your account?</flux:heading>
+                <flux:subheading>
+                    The account will be soft deleted and removed from active sign-in access. Historical records will be retained. Please enter your password to confirm.
+                </flux:subheading>
             </div>
 
-            <div class="mt-6 flex justify-end">
-                <x-secondary-button x-on:click="$dispatch('close')">
-                    {{ __('Cancel') }}
-                </x-secondary-button>
+            <flux:input
+                wire:model="password"
+                id="password"
+                label="Password"
+                type="password"
+                placeholder="Enter your current password"
+                viewable
+            />
 
-                <x-danger-button class="ms-3">
-                    {{ __('Delete Account') }}
-                </x-danger-button>
+            <div class="flex flex-wrap justify-end gap-2">
+                <flux:button type="button" variant="ghost" wire:click="$set('showDeleteModal', false)">
+                    Cancel
+                </flux:button>
+
+                <flux:button type="submit" variant="danger" icon="trash">
+                    Delete account
+                </flux:button>
             </div>
         </form>
-    </x-modal>
+    </flux:modal>
 </section>

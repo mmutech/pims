@@ -6,7 +6,7 @@
                 <flux:button icon="pencil-square" :href="route('distribution.transfers.edit', $transfer)" wire:navigate>Edit</flux:button>
             @endcan
             @can('submit', $transfer)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" wire:confirm="Submit this transfer for approval?">Submit</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-confirm="Submit this transfer for approval?">Submit</flux:button>
             @endcan
             @can('dispatch', $transfer)
                 <flux:button variant="primary" icon="truck" wire:click="openDispatchModal">Dispatch</flux:button>
@@ -18,7 +18,7 @@
                 <flux:button variant="danger" icon="x-circle" wire:click="$set('showCancelModal', true)">Cancel</flux:button>
             @endcan
             @can('delete', $transfer)
-                <flux:button variant="danger" icon="trash" wire:click="delete" wire:confirm="Delete this draft transfer?">Delete</flux:button>
+                <flux:button variant="danger" icon="trash" wire:click="delete" data-confirm="Delete this draft transfer?">Delete</flux:button>
             @endcan
         </x-slot>
     </x-page-header>

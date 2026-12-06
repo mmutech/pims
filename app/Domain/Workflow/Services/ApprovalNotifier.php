@@ -2,6 +2,7 @@
 
 namespace App\Domain\Workflow\Services;
 
+use App\Domain\Notifications\NotificationService;
 use App\Domain\Workflow\Models\ApprovalEscalation;
 use App\Domain\Workflow\Models\ApprovalNotification;
 use App\Domain\Workflow\Models\ApprovalRequest;
@@ -16,6 +17,8 @@ use Illuminate\Support\Collection;
 
 final class ApprovalNotifier
 {
+    public function __construct(private readonly NotificationService $delivery) {}
+
     public function assigned(ApprovalRequest $request, ApprovalRequestStage $stage): void
     {
         $notification = new ApprovalAssignedNotification($request, $stage);
@@ -94,7 +97,7 @@ final class ApprovalNotifier
             return;
         }
 
-        $user->notify($notification);
+        $this->delivery->deliver($user, $notification);
 
         $record->forceFill(['sent_at' => now()])->save();
     }

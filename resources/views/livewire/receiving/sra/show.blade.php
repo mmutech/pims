@@ -10,7 +10,7 @@
             @endcan
 
             @can('submit', $sra)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" wire:confirm="Submit this receipt advice for verification?">Submit</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-confirm="Submit this receipt advice for verification?">Submit</flux:button>
             @endcan
 
             @can('verify', $sra)
@@ -22,7 +22,7 @@
             @endcan
 
             @can('createGoodsReceivedNote', $sra)
-                <flux:button variant="primary" icon="inbox-arrow-down" wire:click="createGrn" wire:confirm="Create a goods received note from the accepted quantities?">Create GRN</flux:button>
+                <flux:button variant="primary" icon="inbox-arrow-down" wire:click="createGrn" data-confirm="Create a goods received note from the accepted quantities?">Create GRN</flux:button>
             @endcan
 
             @can('cancel', $sra)

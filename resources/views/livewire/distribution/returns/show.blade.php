@@ -9,13 +9,13 @@
                 <flux:button variant="primary" icon="clipboard-document-check" wire:click="openAssessmentModal">Assess condition</flux:button>
             @endcan
             @can('post', $materialReturn)
-                <flux:button variant="primary" icon="arrow-down-tray" wire:click="post" wire:confirm="Post this return? Only accepted good-condition quantities will re-enter available stock.">Post return</flux:button>
+                <flux:button variant="primary" icon="arrow-down-tray" wire:click="post" data-confirm="Post this return? Only accepted good-condition quantities will re-enter available stock.">Post return</flux:button>
             @endcan
             @can('cancel', $materialReturn)
                 <flux:button variant="danger" icon="x-circle" wire:click="$set('showCancelModal', true)">Cancel</flux:button>
             @endcan
             @can('delete', $materialReturn)
-                <flux:button variant="danger" icon="trash" wire:click="delete" wire:confirm="Delete this material return?">Delete</flux:button>
+                <flux:button variant="danger" icon="trash" wire:click="delete" data-confirm="Delete this material return?">Delete</flux:button>
             @endcan
         </x-slot>
     </x-page-header>

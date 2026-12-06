@@ -114,7 +114,7 @@
                             </div>
                         </div>
                         @can('update', $item)
-                            <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove specification" wire:click="deleteSpecification({{ $specification->id }})" wire:confirm="Remove this specification?" />
+                            <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove specification" wire:click="deleteSpecification({{ $specification->id }})" data-confirm="Remove this specification?" />
                         @endcan
                     </div>
                 @empty
@@ -160,7 +160,7 @@
                             <flux:table.cell align="end">
                                 @if (! $itemUnit->is_base)
                                     @can('update', $item)
-                                        <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove unit" wire:click="deleteUnit({{ $itemUnit->id }})" wire:confirm="Remove this alternate unit?" />
+                                        <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove unit" wire:click="deleteUnit({{ $itemUnit->id }})" data-confirm="Remove this alternate unit?" />
                                     @endcan
                                 @endif
                             </flux:table.cell>

@@ -6,11 +6,11 @@
                 <flux:button icon="pencil-square" :href="route('distribution.requisitions.edit', $requisition)" wire:navigate>Edit</flux:button>
             @endcan
             @can('submit', $requisition)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" wire:confirm="Submit this requisition for approval?">Submit</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-confirm="Submit this requisition for approval?">Submit</flux:button>
             @endcan
             @if ($canReserve)
                 @can('reserve', $requisition)
-                    <flux:button variant="primary" icon="lock-closed" wire:click="reserve" wire:confirm="Reserve available stock for the approved quantities? Shortfalls become backorders.">Reserve stock</flux:button>
+                    <flux:button variant="primary" icon="lock-closed" wire:click="reserve" data-confirm="Reserve available stock for the approved quantities? Shortfalls become backorders.">Reserve stock</flux:button>
                 @endcan
             @endif
             @can('cancel', $requisition)

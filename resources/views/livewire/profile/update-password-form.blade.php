@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Livewire\Volt\Component;
+use App\Domain\Notifications\NotificationCategory;
+use App\Domain\Notifications\NotificationService;
 
 new class extends Component
 {
@@ -31,6 +33,12 @@ new class extends Component
 
         Auth::user()->update([
             'password' => Hash::make($validated['password']),
+        ]);
+
+        app(NotificationService::class)->send(Auth::user(), 'Password changed', 'Your account password was changed. If this was not you, contact an administrator immediately.', [
+            'category' => NotificationCategory::USER,
+            'type' => 'password_changed',
+            'icon' => 'key',
         ]);
 
         $this->reset('current_password', 'password', 'password_confirmation');

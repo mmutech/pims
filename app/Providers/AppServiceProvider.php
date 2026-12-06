@@ -13,6 +13,7 @@ use App\Domain\Distribution\Models\StockIssue;
 use App\Domain\Distribution\Models\StockTransfer;
 use App\Domain\Inventory\Models\InventoryBalance;
 use App\Domain\Inventory\Models\StockTransaction;
+use App\Domain\Notifications\DocumentLifecycleNotifier;
 use App\Domain\Organization\Models\BusinessUnit;
 use App\Domain\Organization\Models\CostCenter;
 use App\Domain\Organization\Models\Department;
@@ -78,6 +79,9 @@ use App\Policies\WarehouseBinPolicy;
 use App\Policies\WarehouseLocationPolicy;
 use App\Policies\WarehousePolicy;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Activitylog\Models\Activity;
@@ -105,6 +109,29 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::before(function (User $user, string $ability): ?bool {
             return $user->isSuperAdmin() ? true : null;
+        });
+
+        Event::listen('eloquent.updated: *', function (string $event, array $payload): void {
+            $document = $payload[0] ?? null;
+
+            if (! $document instanceof Model) {
+                return;
+            }
+
+            if (! array_key_exists($document::class, (array) config('notifications.lifecycle', []))) {
+                return;
+            }
+
+            $previous = $document->getOriginal('status');
+            $current = $document->getAttribute('status');
+
+            $notify = fn () => app(DocumentLifecycleNotifier::class)->handle($document, $previous, $current);
+
+            if (DB::transactionLevel() > 0) {
+                DB::afterCommit($notify);
+            } else {
+                $notify();
+            }
         });
 
         Gate::policy(BusinessUnit::class, BusinessUnitPolicy::class);

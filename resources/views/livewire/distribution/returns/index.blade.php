@@ -64,7 +64,7 @@
                             <div class="flex justify-end gap-1">
                                 <flux:button size="sm" variant="ghost" icon="eye" aria-label="Open return" :href="route('distribution.returns.show', $return)" wire:navigate />
                                 @can('delete', $return)
-                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete return" wire:click="delete({{ $return->id }})" wire:confirm="Delete this material return?" />
+                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete return" wire:click="delete({{ $return->id }})" data-confirm="Delete this material return?" />
                                 @endcan
                             </div>
                         </flux:table.cell>

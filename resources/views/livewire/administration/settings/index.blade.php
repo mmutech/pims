@@ -9,6 +9,35 @@
 
     <x-domain-feedback :message="$feedback" :type="$feedbackType" />
 
+    @can('update', new App\Domain\Administration\Models\SystemSetting)
+        <flux:card class="border-dashed border-zinc-300 dark:border-zinc-700">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div class="min-w-0">
+                    <flux:heading>Send a test email</flux:heading>
+                    <flux:subheading>Save the SMTP settings first, then confirm that email delivery works.</flux:subheading>
+                </div>
+
+                <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                    <flux:input
+                        wire:model="testRecipient"
+                        type="email"
+                        placeholder="you@example.com"
+                        class="sm:w-64"
+                        aria-label="Test email recipient"
+                    />
+                    <flux:button
+                        wire:click="sendTestEmail"
+                        wire:loading.attr="disabled"
+                        icon="paper-airplane"
+                        class="shrink-0"
+                    >
+                        Send test email
+                    </flux:button>
+                </div>
+            </div>
+        </flux:card>
+    @endcan
+
     <form wire:submit="save" class="space-y-6">
         @forelse ($groups as $group => $settings)
             <flux:card>

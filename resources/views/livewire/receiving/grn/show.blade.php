@@ -4,11 +4,11 @@
             <flux:button variant="ghost" icon="arrow-left" :href="route('receiving.grn.index')" wire:navigate>All goods received notes</flux:button>
 
             @can('post', $grn)
-                <flux:button variant="primary" icon="check-badge" wire:click="post" wire:confirm="Post accepted quantities to stock? This cannot be edited afterwards.">Post to stock</flux:button>
+                <flux:button variant="primary" icon="check-badge" wire:click="post" data-confirm="Post accepted quantities to stock? This cannot be edited afterwards.">Post to stock</flux:button>
             @endcan
 
             @can('cancel', $grn)
-                <flux:button variant="danger" icon="x-circle" wire:click="cancel" wire:confirm="Cancel this draft goods received note?">Cancel</flux:button>
+                <flux:button variant="danger" icon="x-circle" wire:click="cancel" data-confirm="Cancel this draft goods received note?">Cancel</flux:button>
             @endcan
 
             @can('reverse', $grn)

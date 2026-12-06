@@ -60,7 +60,7 @@
                             <div class="flex justify-end gap-1">
                                 <flux:button size="sm" variant="ghost" icon="eye" aria-label="Open transfer" :href="route('distribution.transfers.show', $transfer)" wire:navigate />
                                 @can('delete', $transfer)
-                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete transfer" wire:click="delete({{ $transfer->id }})" wire:confirm="Delete this draft transfer?" />
+                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete transfer" wire:click="delete({{ $transfer->id }})" data-confirm="Delete this draft transfer?" />
                                 @endcan
                             </div>
                         </flux:table.cell>

@@ -4,11 +4,11 @@
             <flux:button variant="ghost" icon="arrow-left" :href="route('receiving.returns.index')" wire:navigate>All supplier returns</flux:button>
 
             @can('post', $supplierReturn)
-                <flux:button variant="primary" icon="arrow-up-tray" wire:click="post" wire:confirm="Post this return out of stock? Availability is validated at posting.">Post return</flux:button>
+                <flux:button variant="primary" icon="arrow-up-tray" wire:click="post" data-confirm="Post this return out of stock? Availability is validated at posting.">Post return</flux:button>
             @endcan
 
             @can('cancel', $supplierReturn)
-                <flux:button variant="danger" icon="x-circle" wire:click="cancel" wire:confirm="Cancel this draft supplier return?">Cancel</flux:button>
+                <flux:button variant="danger" icon="x-circle" wire:click="cancel" data-confirm="Cancel this draft supplier return?">Cancel</flux:button>
             @endcan
         </x-slot>
     </x-page-header>

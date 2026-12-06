@@ -153,8 +153,8 @@
                         <flux:error name="comment" />
 
                         <div class="flex flex-wrap gap-2">
-                            <flux:button variant="primary" icon="check" wire:click="approve" wire:confirm="Approve this document?">Approve</flux:button>
-                            <flux:button variant="danger" icon="x-mark" wire:click="reject" wire:confirm="Reject this document? This cannot be undone.">Reject</flux:button>
+                            <flux:button variant="primary" icon="check" wire:click="approve" data-confirm="Approve this document?">Approve</flux:button>
+                            <flux:button variant="danger" icon="x-mark" wire:click="reject" data-confirm="Reject this document? This cannot be undone.">Reject</flux:button>
                             <flux:button variant="ghost" icon="arrow-uturn-left" wire:click="returnForCorrection">Return</flux:button>
                         </div>
                     </div>

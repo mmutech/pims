@@ -67,7 +67,7 @@
                             <div class="flex justify-end gap-1">
                                 <flux:button size="sm" variant="ghost" icon="eye" aria-label="Open stock count" :href="route('stocktaking.counts.show', $count)" wire:navigate />
                                 @can('delete', $count)
-                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete stock count" wire:click="delete({{ $count->id }})" wire:confirm="Delete this draft stock count?" />
+                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete stock count" wire:click="delete({{ $count->id }})" data-confirm="Delete this draft stock count?" />
                                 @endcan
                             </div>
                         </flux:table.cell>

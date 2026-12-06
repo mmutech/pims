@@ -61,7 +61,7 @@
                                     <flux:button size="sm" variant="ghost" icon="pencil-square" aria-label="Edit receipt advice" :href="route('receiving.sra.edit', $sra)" wire:navigate />
                                 @endcan
                                 @can('delete', $sra)
-                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete receipt advice" wire:click="delete({{ $sra->id }})" wire:confirm="Delete this draft receipt advice?" />
+                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete receipt advice" wire:click="delete({{ $sra->id }})" data-confirm="Delete this draft receipt advice?" />
                                 @endcan
                             </div>
                         </flux:table.cell>

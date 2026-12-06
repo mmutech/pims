@@ -3,6 +3,7 @@
 namespace App\Livewire\Administration\Settings;
 
 use App\Domain\Administration\Models\SystemSetting;
+use App\Domain\Administration\Services\MailSettings;
 use App\Domain\Administration\Services\SystemSettingService;
 use App\Enums\ValuationMethod;
 use App\Livewire\Concerns\HandlesDomainActions;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Throwable;
 
 #[Layout('layouts.app')]
 #[Title('Settings')]
@@ -19,6 +21,8 @@ class Index extends Component
 
     /** @var array<int, mixed> */
     public array $values = [];
+
+    public string $testRecipient = '';
 
     public function mount(): void
     {
@@ -95,6 +99,25 @@ class Index extends Component
         $this->success('Settings saved.');
     }
 
+    public function sendTestEmail(MailSettings $mail): void
+    {
+        $this->authorize('update', new SystemSetting);
+
+        $this->validate([
+            'testRecipient' => ['required', 'email'],
+        ]);
+
+        try {
+            $mail->sendTest($this->testRecipient);
+        } catch (Throwable $exception) {
+            $this->error('Test email failed: '.$exception->getMessage());
+
+            return;
+        }
+
+        $this->success('Test email sent to '.$this->testRecipient.'.');
+    }
+
     public function render()
     {
         $settings = $this->settings();
@@ -103,6 +126,7 @@ class Index extends Component
             'groups' => $settings->groupBy('group'),
             'selectOptions' => [
                 'inventory.default_valuation_method' => ValuationMethod::options(),
+                'mail.encryption' => ['tls' => 'TLS', 'ssl' => 'SSL', 'none' => 'None'],
             ],
         ]);
     }

@@ -2,6 +2,8 @@
 
 namespace App\Domain\Administration\Services;
 
+use App\Domain\Notifications\NotificationCategory;
+use App\Domain\Notifications\NotificationService;
 use App\DTOs\Administration\UserData;
 use App\Enums\UserStatus;
 use App\Enums\WarehouseAccessLevel;
@@ -12,6 +14,8 @@ use Spatie\Permission\Models\Role;
 
 class UserAdministrationService
 {
+    public function __construct(private readonly NotificationService $notifications) {}
+
     public function create(UserData $data, User $actor): User
     {
         return DB::transaction(function () use ($data, $actor): User {
@@ -22,7 +26,18 @@ class UserAdministrationService
             $this->syncRoles($user, $data->roles, $actor);
             $this->syncWarehouseAccess($user, $data->warehouseIds, $actor);
 
-            return $user->refresh();
+            $user = $user->refresh();
+
+            $this->notifications->send($user, 'Welcome to '.config('app.name'), sprintf(
+                'Your account has been created. Sign in with %s to get started.',
+                $user->email,
+            ), [
+                'category' => NotificationCategory::USER,
+                'type' => 'user_created',
+                'icon' => 'user-plus',
+            ]);
+
+            return $user;
         });
     }
 
@@ -33,11 +48,19 @@ class UserAdministrationService
                 throw new DomainException('You cannot deactivate your own account.');
             }
 
+            $previousStatus = $user->status;
+
             $user->update($data->toArray());
             $this->syncRoles($user, $data->roles, $actor);
             $this->syncWarehouseAccess($user, $data->warehouseIds, $actor);
 
-            return $user->refresh();
+            $user = $user->refresh();
+
+            if ($previousStatus !== $user->status) {
+                $this->notifyStatusChange($user);
+            }
+
+            return $user;
         });
     }
 
@@ -47,9 +70,17 @@ class UserAdministrationService
             throw new DomainException('You cannot deactivate your own account.');
         }
 
+        $previousStatus = $user->status;
+
         $user->update(['status' => $status]);
 
-        return $user->refresh();
+        $user = $user->refresh();
+
+        if ($previousStatus !== $status) {
+            $this->notifyStatusChange($user);
+        }
+
+        return $user;
     }
 
     public function deactivate(User $user, User $actor): void
@@ -57,6 +88,12 @@ class UserAdministrationService
         if ($user->is($actor)) {
             throw new DomainException('You cannot deactivate your own account.');
         }
+
+        $this->notifications->send($user, 'Account deactivated', 'Your account has been deactivated. Contact an administrator if you believe this is a mistake.', [
+            'category' => NotificationCategory::USER,
+            'type' => 'user_deactivated',
+            'icon' => 'user-minus',
+        ]);
 
         $user->update(['status' => UserStatus::Inactive]);
         $user->delete();
@@ -84,7 +121,21 @@ class UserAdministrationService
             }
         }
 
+        $before = $user->getRoleNames()->sort()->values()->all();
+
         $user->syncRoles($roles);
+
+        $after = $user->getRoleNames()->sort()->values()->all();
+
+        if (! $user->wasRecentlyCreated && $before !== $after) {
+            $this->notifications->send($user, 'Your access roles were updated', $after === []
+                ? 'Your account no longer has any assigned roles.'
+                : 'Your account now has the following roles: '.implode(', ', $after).'.', [
+                    'category' => NotificationCategory::USER,
+                    'type' => 'user_roles_updated',
+                    'icon' => 'shield-check',
+                ]);
+        }
     }
 
     /**
@@ -114,5 +165,18 @@ class UserAdministrationService
                 ->whereIn('warehouse_id', $toRevoke)
                 ->update(['revoked_at' => now()]);
         }
+    }
+
+    private function notifyStatusChange(User $user): void
+    {
+        $this->notifications->send($user, 'Account status changed', sprintf(
+            'Your account status is now %s.',
+            strtolower($user->status->label()),
+        ), [
+            'category' => NotificationCategory::USER,
+            'type' => 'user_status_changed',
+            'icon' => 'shield-check',
+            'meta' => ['status' => $user->status->value],
+        ]);
     }
 }

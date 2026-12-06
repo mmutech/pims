@@ -122,7 +122,7 @@
                             </div>
                         </div>
                         @can('update', $supplier)
-                            <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove contact" wire:click="removeContact({{ $contact->id }})" wire:confirm="Remove this contact?" />
+                            <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove contact" wire:click="removeContact({{ $contact->id }})" data-confirm="Remove this contact?" />
                         @endcan
                     </div>
                 @empty
@@ -168,7 +168,7 @@
                             </div>
                         </div>
                         @can('update', $supplier)
-                            <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove address" wire:click="removeAddress({{ $address->id }})" wire:confirm="Remove this address?" />
+                            <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove address" wire:click="removeAddress({{ $address->id }})" data-confirm="Remove this address?" />
                         @endcan
                     </div>
                 @empty
@@ -217,7 +217,7 @@
                             </div>
                         </div>
                         @can('update', $supplier)
-                            <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove document" wire:click="removeDocument({{ $document->id }})" wire:confirm="Remove this document record?" />
+                            <flux:button size="sm" variant="ghost" icon="x-mark" aria-label="Remove document" wire:click="removeDocument({{ $document->id }})" data-confirm="Remove this document record?" />
                         @endcan
                     </div>
                 @empty

@@ -30,7 +30,8 @@
 ```
 
 - Sidebar groups mirror the required navigation. Future-phase items are visible but disabled with a phase badge; implemented items are links. The sidebar is sticky on desktop and becomes an off-canvas overlay below the `lg` breakpoint, opened from the header toggle.
-- Header: static/sticky top bar with sidebar toggle (mobile), breadcrumbs (single trailing crumb on mobile, full trail from `sm`), appearance toggle, and user dropdown (profile, logout). It stays pinned while the page scrolls and uses a translucent backdrop blur.
+- Header: static/sticky top bar with sidebar toggle (mobile), breadcrumbs (single trailing crumb on mobile, full trail from `sm`), the notifications bell, appearance toggle, and user dropdown (profile, notifications, logout). It stays pinned while the page scrolls and uses a translucent backdrop blur.
+- Notifications: the header bell polls for unread items and opens a compact dropdown with the latest notifications, an unread badge, mark-all-read, and a link to the full notification centre.
 - Main content: centred, width-capped at 1600 px, with responsive padding; the footer is rendered inside the main column.
 - Footer: copyright line and system descriptor.
 
@@ -39,6 +40,7 @@
 | Group | Item | Route | Phase |
 |-------|------|-------|-------|
 | Dashboard | Dashboard | `dashboard` | 1 |
+| Dashboard | Notifications | `notifications.index` | 1 |
 | Organization | Business Units | `organization.business-units.index` | 1 |
 | Organization | Departments | `organization.departments.index` | 1 |
 | Organization | Cost Centres | `organization.cost-centers.index` | 1 |
@@ -167,11 +169,34 @@ List sequences by type/year: prefix, next number, padding, reset policy, preview
 
 ### 4.14 System Settings
 
-Grouped key/value editor (general, inventory, procurement, notifications, security). Encrypted values masked; changing a secret requires re-entry.
+Grouped key/value editor (general, inventory, documents, mail, security). Encrypted values masked; changing a secret requires re-entry. The **Mail** group stores the SMTP host, port, username, encrypted password, encryption (`tls`, `ssl`, or `none`), sender address/name, and the enabled flag. Administrators can send a test email to a chosen address; the SMTP account is applied at runtime on the next request, so changes do not require a redeploy.
 
 ### 4.15 Audit Log
 
 Filter by log name, event, causer, subject type, date range. Read-only table with expandable properties diff. Downloadable audit exports are provided by the Phase 8 Audit reports screen (`/reports/audit`).
+
+### 4.16 User profile (`/profile`)
+
+Reachable from the account menu for every authenticated user.
+
+- **Identity hero:** avatar/initials, name, role, account status, email, and assigned warehouse scope when present.
+- **Profile information:** full name and email, read-only guidance that employee records are maintained by administrators, and a Flux confirmation modal before saving.
+- **Account details:** role, status, verification state, and location/warehouse assignments surfaced as read-only facts.
+- **Security:** password change form with viewable inputs and a Flux confirmation modal.
+- **Danger zone:** soft-deletes the account behind a confirmation modal that requires the current password.
+
+Profile updates never expose permission-gated navigation; all changes remain authorised by the server and logged.
+
+### 4.17 Notification centre (`/notifications`)
+
+Every authenticated user has an inbox; the header bell shows the unread count and the latest eight items.
+
+- **Categories:** Approvals, Account & security, Inventory, Documents, and System. Each row shows an icon, title, message, relative timestamp, and an unread marker.
+- **Filters:** read state (all, unread, read) and category; the list is paginated.
+- **Actions:** open (marks read and follows the related document), mark read, mark unread, mark all read, and delete. Deleting uses the shared confirmation modal.
+- **Events raised:** approval assigned/decided/escalated; account created, status changed, deactivated, roles changed, and password changed; low-stock crossings; and tracked document status transitions (for example requisition submitted, GRN posted, stock issue posted, supplier approved).
+- **Delivery:** in-app notifications are written synchronously, so they appear even without a queue worker. Email copies are sent only when the administrator has enabled SMTP in **System Settings → Mail**; delivery failures are logged and never roll back the business action.
+- **Low-stock alerts** are raised once per item/warehouse per day when an outbound posting takes on-hand stock from above to at or below its reorder level (or minimum stock when no reorder level is set), and only to active users who can view balances for that warehouse.
 
 ## 4A. Phase 2 approval screens (implemented)
 
@@ -440,6 +465,7 @@ Routes: `reports.index`, `reports.inventory`, `reports.procurement`, `reports.wa
 
 - **Create/Edit**: Flux modal for simple entities; full-page or large modal for items, suppliers, users.
 - **Delete**: confirmation modal naming the record; destructive button uses danger variant.
+- **Confirmation prompts**: never use `window.confirm()`, `alert()`, or `wire:confirm`. Add `data-confirm="Message"` to any `wire:click` trigger. The shared `<x-confirm-dialog />` (loaded from `resources/js/confirm.js`) renders the accessible modal, restores focus, supports Escape/backdrop cancel, and infers danger styling and the accept label from the message; override with `data-confirm-tone="danger"`, `data-confirm-label`, or `data-confirm-heading`.
 - **Status**: badges — green active/approved, amber pending, red suspended/rejected, zinc inactive.
 - **Toasts**: success after save; domain error with code and actionable message.
 - **Unsaved changes**: warn on close when dirty (future enhancement; Phase 1 disables backdrop close on dirty forms where feasible).

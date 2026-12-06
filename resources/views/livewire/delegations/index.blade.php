@@ -70,7 +70,7 @@
                         <flux:table.cell align="end">
                             @can('delete', $delegation)
                                 @if ($delegation->is_active && ! $delegation->ends_at->isPast())
-                                    <flux:button size="sm" variant="ghost" icon="x-circle" wire:click="cancelDelegation({{ $delegation->id }})" wire:confirm="Cancel this delegation immediately?" aria-label="Cancel delegation" />
+                                    <flux:button size="sm" variant="ghost" icon="x-circle" wire:click="cancelDelegation({{ $delegation->id }})" data-confirm="Cancel this delegation immediately?" aria-label="Cancel delegation" />
                                 @else
                                     <span class="text-xs text-zinc-400">—</span>
                                 @endif

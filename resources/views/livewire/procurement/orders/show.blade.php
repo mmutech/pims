@@ -8,14 +8,14 @@
                 @endif
             @endcan
             @can('submit', $order)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" wire:confirm="Submit this purchase order for approval?">Submit</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-confirm="Submit this purchase order for approval?">Submit</flux:button>
             @endcan
             @can('amend', $order)
                 <flux:button icon="document-plus" wire:click="openAmendmentModal">Amend</flux:button>
             @endcan
             @can('close', $order)
                 @if ($order->status !== App\Enums\PurchaseOrderStatus::Closed)
-                    <flux:button icon="lock-closed" wire:click="close" wire:confirm="Close this purchase order for further deliveries?">Close</flux:button>
+                    <flux:button icon="lock-closed" wire:click="close" data-confirm="Close this purchase order for further deliveries?">Close</flux:button>
                 @endif
             @endcan
             @can('cancel', $order)

@@ -58,6 +58,10 @@
                     </flux:sidebar.item>
                 @endcan
 
+                <flux:sidebar.item icon="bell" :href="route('notifications.index')" :current="request()->routeIs('notifications.*')" wire:navigate>
+                    Notifications
+                </flux:sidebar.item>
+
                 @can('viewAny', App\Domain\Organization\Models\BusinessUnit::class || 'viewAny', App\Domain\Organization\Models\Department::class || 'viewAny', App\Domain\Organization\Models\CostCenter::class || 'viewAny', App\Domain\Organization\Models\Project::class || 'viewAny', App\Domain\Warehouse\Models\Warehouse::class)
                     <flux:sidebar.group heading="Organization" expandable :expanded="request()->routeIs('organization.*')">
                         <flux:sidebar.item icon="building-office-2" :href="route('organization.business-units.index')" :current="request()->routeIs('organization.business-units.*')" wire:navigate>Business Units</flux:sidebar.item>
@@ -253,6 +257,7 @@
                     <flux:menu>
                         <flux:menu.heading>{{ $user->email }}</flux:menu.heading>
                         <flux:menu.separator />
+                        <flux:menu.item icon="bell" :href="route('notifications.index')" wire:navigate>Notifications</flux:menu.item>
                         <flux:menu.item icon="user-circle" :href="route('profile')" wire:navigate>My Profile</flux:menu.item>
                         <flux:menu.separator />
                         <form method="POST" action="{{ route('logout') }}" class="w-full">
@@ -298,6 +303,8 @@
                     </ol>
                 </nav>
 
+                <livewire:notifications.bell />
+
                 <flux:dropdown position="bottom" align="end">
                     <flux:button variant="ghost" square icon="sun" aria-label="Change appearance" />
                     <flux:menu>
@@ -320,6 +327,7 @@
                     <flux:menu class="min-w-56">
                         <flux:menu.heading>{{ $user->email }}</flux:menu.heading>
                         <flux:menu.separator />
+                        <flux:menu.item icon="bell" :href="route('notifications.index')" wire:navigate>Notifications</flux:menu.item>
                         <flux:menu.item icon="user-circle" :href="route('profile')" wire:navigate>My Profile</flux:menu.item>
                         <flux:menu.separator />
                         <form method="POST" action="{{ route('logout') }}" class="w-full">
@@ -343,6 +351,8 @@
                 </footer>
             </div>
         </flux:main>
+
+        <x-confirm-dialog />
 
         @fluxScripts
     </body>

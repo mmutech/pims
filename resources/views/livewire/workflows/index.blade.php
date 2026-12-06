@@ -60,7 +60,7 @@
                                 @can('update', $flow)
                                     <flux:button size="sm" variant="ghost" icon="pencil-square" :href="route('workflows.edit', $flow)" wire:navigate aria-label="Edit workflow" />
                                     @if ($flow->is_active)
-                                        <flux:button size="sm" variant="ghost" icon="pause-circle" wire:click="deactivate({{ $flow->id }})" wire:confirm="Deactivate this workflow? New submissions will not route until it is reactivated." aria-label="Deactivate workflow" />
+                                        <flux:button size="sm" variant="ghost" icon="pause-circle" wire:click="deactivate({{ $flow->id }})" data-confirm="Deactivate this workflow? New submissions will not route until it is reactivated." aria-label="Deactivate workflow" />
                                     @else
                                         <flux:button size="sm" variant="ghost" icon="play-circle" wire:click="activate({{ $flow->id }})" aria-label="Activate workflow" />
                                     @endif

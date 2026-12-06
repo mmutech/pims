@@ -5,7 +5,7 @@
                 <flux:button variant="ghost" icon="arrow-left" :href="route('procurement.rfqs.show', $evaluation->requestForQuotation)" wire:navigate>Back to RFQ</flux:button>
             @endif
             @can('submit', $evaluation)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" wire:confirm="Submit this evaluation for approval?">Submit for approval</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-confirm="Submit this evaluation for approval?">Submit for approval</flux:button>
             @endcan
             @can('cancel', $evaluation)
                 @if ($evaluation->status !== App\Enums\QuotationEvaluationStatus::Cancelled)

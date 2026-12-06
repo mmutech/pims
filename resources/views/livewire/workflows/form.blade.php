@@ -42,7 +42,7 @@
                         <div class="flex flex-wrap items-center gap-1">
                             <flux:button type="button" size="sm" variant="ghost" icon="arrow-up" wire:click="moveStage({{ $stageIndex }}, -1)" :disabled="$stageIndex === 0" aria-label="Move stage up" />
                             <flux:button type="button" size="sm" variant="ghost" icon="arrow-down" wire:click="moveStage({{ $stageIndex }}, 1)" :disabled="$stageIndex === count($form['stages']) - 1" aria-label="Move stage down" />
-                            <flux:button type="button" size="sm" variant="ghost" icon="trash" wire:click="removeStage({{ $stageIndex }})" wire:confirm="Remove this stage?" aria-label="Remove stage" />
+                            <flux:button type="button" size="sm" variant="ghost" icon="trash" wire:click="removeStage({{ $stageIndex }})" data-confirm="Remove this stage?" aria-label="Remove stage" />
                         </div>
                     </div>
 

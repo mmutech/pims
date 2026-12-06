@@ -62,7 +62,7 @@
                                     <flux:button size="sm" variant="ghost" icon="pencil-square" aria-label="Edit purchase order" :href="route('procurement.orders.edit', $order)" wire:navigate />
                                 @endcan
                                 @can('delete', $order)
-                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete purchase order" wire:click="delete({{ $order->id }})" wire:confirm="Delete this draft purchase order?" />
+                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete purchase order" wire:click="delete({{ $order->id }})" data-confirm="Delete this draft purchase order?" />
                                 @endcan
                             </div>
                         </flux:table.cell>

@@ -62,6 +62,7 @@ use App\Livewire\Distribution\Transfers\Index as DistributionTransfersIndex;
 use App\Livewire\Distribution\Transfers\Show as DistributionTransfersShow;
 use App\Livewire\Inventory\Balances\Index as InventoryBalancesIndex;
 use App\Livewire\Inventory\Transactions\Index as InventoryTransactionsIndex;
+use App\Livewire\Notifications\Index as NotificationsIndex;
 use App\Livewire\Organization\BusinessUnits\Index as BusinessUnitsIndex;
 use App\Livewire\Organization\CostCenters\Index as CostCentersIndex;
 use App\Livewire\Organization\Departments\Index as DepartmentsIndex;
@@ -124,6 +125,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('dashboard', Dashboard::class)
         ->middleware('can:'.Permissions::DASHBOARD_VIEW)
         ->name('dashboard');
+
+    Route::get('notifications', NotificationsIndex::class)
+        ->name('notifications.index');
 
     Route::view('profile', 'profile', ['title' => 'Profile'])
         ->name('profile');

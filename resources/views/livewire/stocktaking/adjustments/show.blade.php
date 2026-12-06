@@ -6,10 +6,10 @@
                 <flux:button icon="pencil-square" :href="route('stocktaking.adjustments.edit', $adjustment)" wire:navigate>Edit</flux:button>
             @endcan
             @can('submit', $adjustment)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" wire:confirm="Submit this adjustment for approval?">Submit</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-confirm="Submit this adjustment for approval?">Submit</flux:button>
             @endcan
             @can('post', $adjustment)
-                <flux:button variant="primary" icon="arrow-down-tray" wire:click="post" wire:confirm="Post this adjustment? On-hand stock will change immediately.">Post</flux:button>
+                <flux:button variant="primary" icon="arrow-down-tray" wire:click="post" data-confirm="Post this adjustment? On-hand stock will change immediately.">Post</flux:button>
             @endcan
             @can('reverse', $adjustment)
                 <flux:button icon="arrow-uturn-left" wire:click="$set('showReverseModal', true)">Reverse</flux:button>
@@ -18,7 +18,7 @@
                 <flux:button variant="danger" icon="x-circle" wire:click="$set('showCancelModal', true)">Cancel</flux:button>
             @endcan
             @can('delete', $adjustment)
-                <flux:button variant="danger" icon="trash" wire:click="delete" wire:confirm="Delete this draft stock adjustment?">Delete</flux:button>
+                <flux:button variant="danger" icon="trash" wire:click="delete" data-confirm="Delete this draft stock adjustment?">Delete</flux:button>
             @endcan
         </x-slot>
     </x-page-header>
@@ -118,7 +118,7 @@
                             variant="primary"
                             icon="check"
                             wire:click="approve"
-                            wire:confirm="Approve this adjustment? If this completes the workflow, it will post to stock automatically."
+                            data-confirm="Approve this adjustment? If this completes the workflow, it will post to stock automatically."
                         >
                             Approve
                         </flux:button>

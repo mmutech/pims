@@ -84,7 +84,7 @@
                             variant="primary"
                             icon="arrow-up-tray"
                             wire:click="postSelected"
-                            wire:confirm="Post the selected stock adjustments to the ledger? Each document posts independently."
+                            data-confirm="Post the selected stock adjustments to the ledger? Each document posts independently."
                             wire:loading.attr="disabled"
                             wire:target="postSelected"
                             :disabled="count($selected) === 0"
@@ -217,7 +217,7 @@
                                             icon="trash"
                                             aria-label="Delete adjustment {{ $adjustment->document_number }}"
                                             wire:click="delete({{ $adjustment->id }})"
-                                            wire:confirm="Delete this draft stock adjustment?"
+                                            data-confirm="Delete this draft stock adjustment?"
                                             wire:loading.attr="disabled"
                                             wire:target="delete({{ $adjustment->id }})"
                                         />

@@ -69,7 +69,7 @@
                             <div class="flex justify-end gap-1">
                                 @can('approve', $supplier)
                                     @if (! $supplier->is_approved && $supplier->status !== App\Enums\SupplierStatus::Blacklisted)
-                                        <flux:button size="sm" variant="ghost" icon="check-badge" aria-label="Approve supplier" wire:click="approve({{ $supplier->id }})" wire:confirm="Approve this supplier?" />
+                                        <flux:button size="sm" variant="ghost" icon="check-badge" aria-label="Approve supplier" wire:click="approve({{ $supplier->id }})" data-confirm="Approve this supplier?" />
                                     @endif
                                 @endcan
                                 @can('view', $supplier)

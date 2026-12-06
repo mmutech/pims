@@ -8,11 +8,11 @@
                 @endif
             @endcan
             @can('issue', $rfq)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="issue" wire:confirm="Issue this RFQ to the invited suppliers?">Issue RFQ</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="issue" data-confirm="Issue this RFQ to the invited suppliers?">Issue RFQ</flux:button>
             @endcan
             @if ($rfq->status === App\Enums\RequestForQuotationStatus::Issued)
                 @can('update', $rfq)
-                    <flux:button icon="lock-closed" wire:click="close" wire:confirm="Close this RFQ to new quotations?">Close</flux:button>
+                    <flux:button icon="lock-closed" wire:click="close" data-confirm="Close this RFQ to new quotations?">Close</flux:button>
                 @endcan
             @endif
             @can('cancel', $rfq)

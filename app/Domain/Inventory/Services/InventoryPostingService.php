@@ -12,6 +12,7 @@ use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\StockReservationItem;
 use App\Domain\Inventory\Models\StockTransaction;
 use App\Domain\Inventory\Models\StockTransactionItem;
+use App\Domain\Notifications\LowStockNotifier;
 use App\DTOs\Inventory\StockPostingData;
 use App\DTOs\Inventory\StockPostingLineData;
 use App\Enums\DocumentType;
@@ -40,13 +41,16 @@ class InventoryPostingService
 {
     public function __construct(
         private readonly DocumentSequenceService $sequences,
+        private readonly LowStockNotifier $lowStock,
     ) {}
 
     public function post(StockPostingData $data): StockTransaction
     {
         $this->validate($data);
 
-        return DB::transaction(function () use ($data): StockTransaction {
+        $created = false;
+
+        $transaction = DB::transaction(function () use ($data, &$created): StockTransaction {
             $existing = StockTransaction::query()
                 ->where('idempotency_key', $data->idempotencyKey())
                 ->first();
@@ -54,6 +58,8 @@ class InventoryPostingService
             if ($existing !== null) {
                 return $existing;
             }
+
+            $created = true;
 
             $postedAt = $data->postedAt !== null ? Carbon::parse($data->postedAt) : now();
 
@@ -82,6 +88,12 @@ class InventoryPostingService
 
             return $transaction->refresh()->load('items');
         });
+
+        if ($created) {
+            $this->lowStock->check($transaction);
+        }
+
+        return $transaction;
     }
 
     /**

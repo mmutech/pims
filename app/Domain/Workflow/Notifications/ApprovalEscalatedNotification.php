@@ -2,17 +2,17 @@
 
 namespace App\Domain\Workflow\Notifications;
 
+use App\Domain\Notifications\Concerns\UsesConfiguredChannels;
+use App\Domain\Notifications\NotificationCategory;
 use App\Domain\Workflow\Models\ApprovalEscalation;
 use App\Domain\Workflow\Models\ApprovalRequest;
 use App\Domain\Workflow\Models\ApprovalRequestStage;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class ApprovalEscalatedNotification extends Notification implements ShouldQueue
+class ApprovalEscalatedNotification extends Notification
 {
-    use Queueable;
+    use UsesConfiguredChannels;
 
     public function __construct(
         public ApprovalRequest $request,
@@ -21,25 +21,21 @@ class ApprovalEscalatedNotification extends Notification implements ShouldQueue
     ) {}
 
     /**
-     * @return list<string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['database', 'mail'];
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function toArray(object $notifiable): array
     {
         return [
             'type' => 'approval_escalated',
+            'title' => 'Approval SLA breached',
+            'category' => NotificationCategory::APPROVAL,
+            'icon' => 'exclamation-triangle',
+            'url' => route('approvals.show', $this->request->id),
             'approval_request_id' => $this->request->id,
             'approval_request_stage_id' => $this->stage->id,
             'escalation_id' => $this->escalation->id,
             'reason' => $this->escalation->reason,
-            'message' => 'An approval stage has breached its SLA.',
+            'message' => 'An approval stage has breached its SLA: '.$this->escalation->reason,
         ];
     }
 
@@ -49,6 +45,6 @@ class ApprovalEscalatedNotification extends Notification implements ShouldQueue
             ->subject('Approval SLA breached')
             ->line('An approval stage has breached its SLA and has been escalated.')
             ->line('Reason: '.$this->escalation->reason)
-            ->action('Review approval', url('/approvals/'.$this->request->id));
+            ->action('Review approval', route('approvals.show', $this->request->id));
     }
 }

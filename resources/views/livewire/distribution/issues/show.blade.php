@@ -3,7 +3,7 @@
         <x-slot name="actions">
             <flux:button variant="ghost" icon="arrow-left" :href="route('distribution.issues.index')" wire:navigate>All issues</flux:button>
             @can('post', $issue)
-                <flux:button variant="primary" icon="arrow-up-tray" wire:click="post" wire:confirm="Post this issue? Inventory will be deducted immediately and cannot be deleted.">Post issue</flux:button>
+                <flux:button variant="primary" icon="arrow-up-tray" wire:click="post" data-confirm="Post this issue? Inventory will be deducted immediately and cannot be deleted.">Post issue</flux:button>
             @endcan
             @can('acknowledge', $issue)
                 <flux:button variant="primary" icon="check-badge" wire:click="$set('showAcknowledgeModal', true)">Acknowledge receipt</flux:button>
@@ -15,7 +15,7 @@
                 <flux:button variant="danger" icon="x-circle" wire:click="$set('showCancelModal', true)">Cancel</flux:button>
             @endcan
             @can('delete', $issue)
-                <flux:button variant="danger" icon="trash" wire:click="delete" wire:confirm="Delete this draft issue?">Delete</flux:button>
+                <flux:button variant="danger" icon="trash" wire:click="delete" data-confirm="Delete this draft issue?">Delete</flux:button>
             @endcan
         </x-slot>
     </x-page-header>

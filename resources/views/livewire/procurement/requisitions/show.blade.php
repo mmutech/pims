@@ -6,7 +6,7 @@
                 <flux:button icon="pencil-square" :href="route('procurement.requisitions.edit', $requisition)" wire:navigate>Edit</flux:button>
             @endcan
             @can('submit', $requisition)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" wire:confirm="Submit this requisition for approval?">Submit</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-confirm="Submit this requisition for approval?">Submit</flux:button>
             @endcan
             @can('cancel', $requisition)
                 <flux:button variant="danger" icon="x-circle" wire:click="$set('showCancelModal', true)">Cancel</flux:button>

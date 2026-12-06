@@ -111,7 +111,7 @@
                                     icon="trash"
                                     aria-label="Delete location"
                                     wire:click="deleteLocation({{ $location->id }})"
-                                    wire:confirm="Delete this location? Locations with bins cannot be deleted."
+                                    data-confirm="Delete this location? Locations with bins cannot be deleted."
                                 />
                             @endcan
                         </div>
@@ -151,7 +151,7 @@
                                                         icon="trash"
                                                         aria-label="Delete bin"
                                                         wire:click="deleteBin({{ $bin->id }})"
-                                                        wire:confirm="Delete this bin?"
+                                                        data-confirm="Delete this bin?"
                                                     />
                                                 @endcan
                                             </div>
@@ -210,7 +210,7 @@
                                     icon="x-mark"
                                     aria-label="Revoke access"
                                     wire:click="revokeAccess({{ $grant->id }})"
-                                    wire:confirm="Revoke this user's warehouse access?"
+                                    data-confirm="Revoke this user's warehouse access?"
                                 />
                             @endcan
                         </flux:table.cell>

@@ -67,7 +67,7 @@
                                     <flux:button size="sm" variant="ghost" icon="pencil-square" aria-label="Edit requisition" :href="route('distribution.requisitions.edit', $requisition)" wire:navigate />
                                 @endcan
                                 @can('delete', $requisition)
-                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete requisition" wire:click="delete({{ $requisition->id }})" wire:confirm="Delete this draft requisition?" />
+                                    <flux:button size="sm" variant="ghost" icon="trash" aria-label="Delete requisition" wire:click="delete({{ $requisition->id }})" data-confirm="Delete this draft requisition?" />
                                 @endcan
                             </div>
                         </flux:table.cell>

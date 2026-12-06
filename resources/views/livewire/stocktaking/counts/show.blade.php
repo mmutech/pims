@@ -6,23 +6,23 @@
                 <flux:button icon="pencil-square" :href="route('stocktaking.counts.edit', $count)" wire:navigate>Edit</flux:button>
             @endcan
             @can('start', $count)
-                <flux:button variant="primary" icon="play" wire:click="start" wire:confirm="Start this count and freeze the current on-hand snapshot?">Start count</flux:button>
+                <flux:button variant="primary" icon="play" wire:click="start" data-confirm="Start this count and freeze the current on-hand snapshot?">Start count</flux:button>
             @endcan
             @can('count', $count)
                 <flux:button variant="primary" icon="clipboard-document-check" wire:click="openCountModal">Record counts</flux:button>
                 <flux:button variant="ghost" icon="arrow-up-tray" wire:click="openUploadModal">Upload counts</flux:button>
             @endcan
             @can('adjust', $count)
-                <flux:button icon="adjustments-horizontal" wire:click="createAdjustments" wire:confirm="Create one adjustment per open variance?">Create adjustments</flux:button>
+                <flux:button icon="adjustments-horizontal" wire:click="createAdjustments" data-confirm="Create one adjustment per open variance?">Create adjustments</flux:button>
             @endcan
             @can('complete', $count)
-                <flux:button variant="primary" icon="check-circle" wire:click="complete" wire:confirm="Complete this stock count? A posted reconciliation is required.">Complete count</flux:button>
+                <flux:button variant="primary" icon="check-circle" wire:click="complete" data-confirm="Complete this stock count? A posted reconciliation is required.">Complete count</flux:button>
             @endcan
             @can('cancel', $count)
                 <flux:button variant="danger" icon="x-circle" wire:click="$set('showCancelModal', true)">Cancel</flux:button>
             @endcan
             <!-- @can('delete', $count)
-                <flux:button variant="danger" icon="trash" wire:click="delete" wire:confirm="Delete this draft stock count?">Delete</flux:button>
+                <flux:button variant="danger" icon="trash" wire:click="delete" data-confirm="Delete this draft stock count?">Delete</flux:button>
             @endcan -->
         </x-slot>
     </x-page-header>
@@ -228,7 +228,7 @@
                             variant="primary"
                             icon="check"
                             wire:click="approveCountAdjustments"
-                            wire:confirm="Approve all pending count adjustments assigned to you? Completed approvals post automatically."
+                            data-confirm="Approve all pending count adjustments assigned to you? Completed approvals post automatically."
                         >
                             Approve count adjustments ({{ $approvableAdjustmentCount }})
                         </flux:button>
@@ -285,15 +285,15 @@
                 <div class="flex flex-col gap-2">
                     @if ($count->snapshot_at !== null && $reconciliation->status === App\Enums\ReconciliationStatus::Draft)
                         @can('reconcile', $count)
-                            <flux:button size="sm" icon="arrow-path" wire:click="prepareReconciliation" wire:confirm="Recalculate this reconciliation from the current ledger?">Recalculate</flux:button>
+                            <flux:button size="sm" icon="arrow-path" wire:click="prepareReconciliation" data-confirm="Recalculate this reconciliation from the current ledger?">Recalculate</flux:button>
                         @endcan
                         @can('approve', $reconciliation)
-                            <flux:button size="sm" variant="primary" icon="check" wire:click="approveReconciliation({{ $reconciliation->id }})" wire:confirm="Approve this reconciliation?">Approve</flux:button>
+                            <flux:button size="sm" variant="primary" icon="check" wire:click="approveReconciliation({{ $reconciliation->id }})" data-confirm="Approve this reconciliation?">Approve</flux:button>
                         @endcan
                     @endif
                     @if ($reconciliation->status === App\Enums\ReconciliationStatus::Approved)
                         @can('post', $reconciliation)
-                            <flux:button size="sm" variant="primary" icon="lock-closed" wire:click="postReconciliation({{ $reconciliation->id }})" wire:confirm="Post this reconciliation? The count can then be completed.">Post reconciliation</flux:button>
+                            <flux:button size="sm" variant="primary" icon="lock-closed" wire:click="postReconciliation({{ $reconciliation->id }})" data-confirm="Post this reconciliation? The count can then be completed.">Post reconciliation</flux:button>
                         @endcan
                     @endif
                     @if ($reconciliation->status === App\Enums\ReconciliationStatus::Posted)

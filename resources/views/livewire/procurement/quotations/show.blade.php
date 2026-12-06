@@ -8,13 +8,13 @@
                 @endif
             @endcan
             @can('submit', $quotation)
-                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" wire:confirm="Submit this quotation? It becomes available for evaluation.">Submit</flux:button>
+                <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-confirm="Submit this quotation? It becomes available for evaluation.">Submit</flux:button>
             @endcan
             @can('withdraw', $quotation)
-                <flux:button icon="arrow-uturn-left" wire:click="withdraw" wire:confirm="Withdraw this quotation?">Withdraw</flux:button>
+                <flux:button icon="arrow-uturn-left" wire:click="withdraw" data-confirm="Withdraw this quotation?">Withdraw</flux:button>
             @endcan
             @can('delete', $quotation)
-                <flux:button variant="danger" icon="trash" wire:click="delete" wire:confirm="Delete this draft quotation?">Delete</flux:button>
+                <flux:button variant="danger" icon="trash" wire:click="delete" data-confirm="Delete this draft quotation?">Delete</flux:button>
             @endcan
         </x-slot>
     </x-page-header>

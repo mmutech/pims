@@ -38,6 +38,13 @@ npm run build
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
+## Mobile stock-count app
+
+The Expo/React Native app in [`mobile/`](mobile/README.md) connects to the
+Laravel stocktaking API. Follow its setup instructions to configure a reachable
+API URL and run the app on a device or emulator. The API uses Sanctum bearer
+tokens and the existing stock-count services and authorization policies.
+
 Local defaults in `.env` use MySQL database `ims` (`root`/`root`), database cache/queue/session, `MAIL_MAILER=log`, and `REDIS_CLIENT=predis`.
 
 ## Demo accounts

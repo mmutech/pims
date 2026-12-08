@@ -146,12 +146,12 @@ export default function CountsScreen() {
       >
         <View style={styles.listHeader}>
           <View>
-            <Text style={styles.eyebrow}>DISCO INVENTORY</Text>
+            <Text style={styles.eyebrow}>PIMS</Text>
             <Text style={styles.greeting}>
               Good day{user ? `, ${user.name.split(' ')[0]}` : ''}
             </Text>
             <Text style={styles.headerSubtitle}>
-              Let’s get your stock counts done.
+              Let’s get your procurement and inventory in control.
             </Text>
           </View>
           <Pressable
@@ -160,7 +160,7 @@ export default function CountsScreen() {
             onPress={() => void handleSignOut()}
             style={styles.avatar}
           >
-            <LogOut size={20} color={colors.navy} strokeWidth={2.2} />
+            <LogOut size={20} color={colors.red} strokeWidth={2.2} />
           </Pressable>
         </View>
 

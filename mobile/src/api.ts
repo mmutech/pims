@@ -10,7 +10,7 @@ import type {
 const configuredBaseUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 const baseUrl =
   configuredBaseUrl ||
-  `http://${Platform.OS === 'android' ? '192.168.0.4' : 'localhost'}:8000/api/v1`;
+  `http://${Platform.OS === 'android' ? '192.168.2.70' : 'localhost'}:8000/api/v1`;
 
 interface LoginResponse {
   token: string;

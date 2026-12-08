@@ -57,8 +57,8 @@ export default function LoginScreen() {
         <View style={styles.brandMark}>
           <Warehouse size={30} color="#FFFFFF" strokeWidth={2} />
         </View>
-        <Text style={styles.eyebrow}>DISCO INVENTORY</Text>
-        <Text style={styles.title}>Count with confidence.</Text>
+        <Text style={styles.eyebrow}>PIMS</Text>
+        <Text style={styles.title}>Make every move count.</Text>
         <Text style={styles.subtitle}>
           Sign in to access your scheduled stock counts.
         </Text>

@@ -98,7 +98,7 @@ export default function ProfileScreen() {
             />
           }
         >
-        <Text style={styles.eyebrow}>DISCO INVENTORY</Text>
+        <Text style={styles.eyebrow}>PIMS</Text>
         <Text style={styles.title}>Profile</Text>
         <View style={styles.profileCard}>
           <View style={styles.avatar}>

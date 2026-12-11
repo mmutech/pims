@@ -60,13 +60,18 @@
                                 {{ $item->brand ?? 'No brand' }}@if ($item->model) · {{ $item->model }}@endif
                             </div>
                         </flux:table.cell>
-                        <flux:table.cell>{{ $item->category?->name }}</flux:table.cell>
+                        <flux:table.cell>
+                            <div>{{ $item->category?->name }}</div>
+                            <div class="text-xs text-zinc-500 dark:text-zinc-400">
+                                GL {{ $item->category?->gl_code ?? '—' }} · {{ $item->category?->item_class ?? '—' }}
+                            </div>
+                        </flux:table.cell>
                         <flux:table.cell>{{ $item->baseUnit?->symbol }} <span class="text-xs text-zinc-500 dark:text-zinc-400">({{ $item->baseUnit?->code }})</span></flux:table.cell>
                         <flux:table.cell>
                             <flux:badge size="sm" color="zinc">{{ $item->tracking_type->label() }}</flux:badge>
                         </flux:table.cell>
                         <flux:table.cell>{{ number_format((float) $item->standard_cost, 2) }}</flux:table.cell>
-                        <flux:table.cell>{{ $item->reorder_level }}</flux:table.cell>
+                        <flux:table.cell>{{ number_format((float) $item->reorder_level, 2) }}</flux:table.cell>
                         <flux:table.cell>
                             <flux:badge size="sm" :color="$item->is_active ? 'green' : 'zinc'">
                                 {{ $item->is_active ? 'Active' : 'Inactive' }}
@@ -101,7 +106,7 @@
         <div class="space-y-4">
             <div>
                 <flux:heading size="lg">Upload items</flux:heading>
-                <flux:subheading>Import XLSX or CSV rows. Item codes are immutable; existing codes are skipped.</flux:subheading>
+                <flux:subheading>Import XLSX or CSV rows. Existing codes are updated, and blank codes are generated automatically with the next NIV code.</flux:subheading>
             </div>
 
             <div class="flex flex-wrap gap-2">
@@ -135,6 +140,49 @@
                 </div>
             @endif
 
+            @if ($latestItemImport)
+                <div @if (in_array($latestItemImport->status, [\App\Domain\Catalog\Models\CatalogItemImport::STATUS_QUEUED, \App\Domain\Catalog\Models\CatalogItemImport::STATUS_PROCESSING], true)) wire:poll.5s @endif
+                    class="space-y-2 rounded-md border border-zinc-200 p-3 text-sm dark:border-zinc-700">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-medium">{{ $latestItemImport->original_filename }}</span>
+                        <flux:badge size="sm" :color="$latestItemImport->status === \App\Domain\Catalog\Models\CatalogItemImport::STATUS_FAILED ? 'red' : 'zinc'">
+                            {{ ucfirst($latestItemImport->status) }}
+                        </flux:badge>
+                    </div>
+
+                    @if (in_array($latestItemImport->status, [\App\Domain\Catalog\Models\CatalogItemImport::STATUS_QUEUED, \App\Domain\Catalog\Models\CatalogItemImport::STATUS_PROCESSING], true))
+                        <p class="text-zinc-500 dark:text-zinc-400">
+                            {{ $latestItemImport->processed_rows }} of {{ $latestItemImport->total_rows }} rows processed in batches of up to 500.
+                        </p>
+                        @if ($latestItemImport->total_rows > 0)
+                            <progress class="w-full accent-blue-600" max="{{ $latestItemImport->total_rows }}" value="{{ $latestItemImport->processed_rows }}"></progress>
+                        @endif
+                    @elseif ($latestItemImport->status === \App\Domain\Catalog\Models\CatalogItemImport::STATUS_COMPLETED)
+                        <p class="text-zinc-600 dark:text-zinc-300">
+                            {{ $latestItemImport->created_rows }} created; {{ $latestItemImport->updated_rows }} updated;
+                            {{ $latestItemImport->skipped_rows }} duplicates skipped; {{ $latestItemImport->failed_rows }} rows failed.
+                        </p>
+                    @endif
+
+                    @if ($latestItemImport->failure_message)
+                        <p class="text-red-700 dark:text-red-300">{{ $latestItemImport->failure_message }}</p>
+                    @endif
+
+                    @if (! empty($latestItemImport->errors))
+                        <div class="max-h-40 overflow-y-auto rounded bg-red-50 p-2 text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                            <ul class="list-disc space-y-1 pl-5">
+                                @foreach (array_slice($latestItemImport->errors, 0, 50) as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                            @if (count($latestItemImport->errors) > 50)
+                                <p class="mt-2">Showing the first 50 row errors.</p>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            @endif
+
             <div class="flex justify-end gap-2 pt-2">
                 <flux:button type="button" variant="ghost" wire:click="$set('showImportModal', false)">Close</flux:button>
                 <flux:button type="button" variant="primary" icon="arrow-up-tray" wire:click="importItems">Upload items</flux:button>
@@ -146,7 +194,7 @@
         <form wire:submit="save" class="space-y-4">
             <div>
                 <flux:heading size="lg">{{ $editingId ? 'Edit item' : 'New item' }}</flux:heading>
-                <flux:subheading>Item codes are immutable. Specifications and alternate units are managed from the item page.</flux:subheading>
+                <flux:subheading>Item codes are immutable once assigned. Leave the code blank to generate the next NIV code. Specifications and alternate units are managed from the item page.</flux:subheading>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
@@ -164,7 +212,7 @@
                     @endforeach
                 </flux:select>
 
-                <flux:input wire:model="form.code" label="Code" placeholder="e.g. ITM-0001" :disabled="$editingId !== null" required />
+                <!-- <flux:input wire:model="form.code" label="Code" placeholder="Auto-generated: NIV-0001 onward" :disabled="$editingId !== null" :required="$editingId !== null" /> -->
                 <flux:input wire:model="form.name" label="Name" placeholder="e.g. 11kV Drop-out Fuse" required />
 
                 <flux:input wire:model="form.brand" label="Brand" />

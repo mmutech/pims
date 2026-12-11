@@ -135,7 +135,7 @@ Detail screen (`warehouse.warehouses.show`): header summary; tabs:
 
 ### 4.7 Item Categories
 
-Tree-aware list (parent name), code, name, tracking defaults (batch/serial/inspection), active. Form includes parent select (prevent self/descendant), defaults. The header also provides an **Upload categories** action (permission `create`) with XLSX/CSV template downloads. Import accepts `code`, `name`, `parent_code`, `description`, `track_batches`, `track_serials`, `requires_quality_inspection`, and `is_active`; parent codes may reference an existing category or another row in the same file, and existing codes are skipped.
+Tree-aware list (parent name), code, name, tracking defaults (batch/serial/inspection), active. Form includes parent select (prevent self/descendant), defaults. The header also provides an **Upload categories** action (permission `create`) with XLSX/CSV template downloads. Import accepts `code`, `name`, `parent_code`, `description`, `track_batches`, `track_serials`, `requires_quality_inspection`, and `is_active`; parent codes may reference an existing category or another row in the same file. Unknown codes create categories, existing codes update in place, blank cells keep the current value (including the current parent), and codes repeated in the same file are skipped.
 
 ### 4.8 Units of Measurement
 
@@ -145,7 +145,7 @@ Code, name, symbol, type, decimal places, active. Decimal places 0–6.
 
 List: code, name, category, tracking type, base UoM, reorder level, standard cost, active.
 Form sections: identity (code, name, category, brand, model, MPN, description), tracking (type, quality inspection, shelf life), stocking (base UoM, min/max/reorder, standard cost, valuation), specifications (repeatable attribute/value/UoM), units (additional UoM + conversion factor), batches/serials summary.
-Validation: max ≥ min; reorder ≥ 0; standard cost ≥ 0; conversion > 0; tracking requirements consistent with category defaults. The header provides an **Upload items** action (permission `create`) with XLSX/CSV template downloads; imported rows resolve `category_code` and `base_unit_code` against existing master data, normalize decimals to the configured scale, skip existing item codes, and report invalid rows without stopping the rest of the file.
+Validation: max ≥ min; reorder ≥ 0; standard cost ≥ 0; conversion > 0; tracking requirements consistent with category defaults. The header provides an **Upload items** action (permission `create`) with XLSX/CSV template downloads; imported rows resolve `category_code` and `base_unit_code` against existing master data and normalize decimals to the configured scale. Unknown codes create items, existing codes update in place while keeping current values for blank cells and preserving existing specifications and non-base units, duplicate codes within the file are skipped, and invalid rows are reported without stopping the rest of the file.
 
 ### 4.10 Suppliers
 

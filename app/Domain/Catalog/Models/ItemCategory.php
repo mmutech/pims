@@ -19,6 +19,8 @@ class ItemCategory extends Model
         'parent_id',
         'code',
         'name',
+        'gl_code',
+        'item_class',
         'description',
         'track_batches',
         'track_serials',

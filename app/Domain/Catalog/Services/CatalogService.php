@@ -13,15 +13,40 @@ use App\DTOs\Catalog\UnitData;
 use App\Enums\BatchStatus;
 use App\Support\Decimal;
 use DomainException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 class CatalogService
 {
+    private const FIRST_GL_CODE = 2400001;
+
+    private const ITEM_CODE_PREFIX = 'NIV-';
+
     public function createCategory(CategoryData $data): ItemCategory
     {
         $this->validateCategoryParent($data->parentId, null);
 
-        return ItemCategory::create($data->toArray());
+        $attributes = $data->toArray();
+
+        if ($data->glCode !== null) {
+            $this->validateUniqueGlCode($data->glCode);
+
+            return ItemCategory::create($attributes);
+        }
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $attributes['gl_code'] = $this->nextGlCode();
+
+            try {
+                return ItemCategory::create($attributes);
+            } catch (QueryException $exception) {
+                if (! $this->isGlCodeUniqueViolation($exception)) {
+                    throw $exception;
+                }
+            }
+        }
+
+        throw new DomainException('Unable to allocate a unique GL code after several attempts.');
     }
 
     public function updateCategory(ItemCategory $category, CategoryData $data): ItemCategory
@@ -31,12 +56,16 @@ class CatalogService
         }
 
         $this->validateCategoryParent($data->parentId, $category);
+        $glCode = $data->glCode ?? $category->gl_code ?? $this->nextGlCode();
+        $this->validateUniqueGlCode($glCode, $category);
 
         if (! $data->isActive && $category->items()->where('is_active', true)->exists()) {
             throw new DomainException('Category cannot be deactivated while active items exist.');
         }
 
-        $category->update($data->toArray());
+        $attributes = $data->toArray();
+        $attributes['gl_code'] = $glCode;
+        $category->update($attributes);
 
         return $category->refresh();
     }
@@ -91,13 +120,26 @@ class CatalogService
     {
         $this->validateItem($data);
 
-        return DB::transaction(function () use ($data): Item {
-            $item = Item::create($data->toArray());
-            $this->syncSpecifications($item, $data->specifications);
-            $this->syncUnits($item, $data->units);
+        if ($data->code !== '') {
+            $this->validateUniqueItemCode($data->code);
 
-            return $item;
-        });
+            return $this->persistItem($data, $data->toArray());
+        }
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $attributes = $data->toArray();
+            $attributes['code'] = $this->nextItemCode();
+
+            try {
+                return $this->persistItem($data, $attributes);
+            } catch (QueryException $exception) {
+                if (! $this->isItemCodeUniqueViolation($exception)) {
+                    throw $exception;
+                }
+            }
+        }
+
+        throw new DomainException('Unable to allocate a unique item code after several attempts.');
     }
 
     public function updateItem(Item $item, ItemData $data): Item
@@ -238,6 +280,98 @@ class CatalogService
         if ($parent->depth() >= 4) {
             throw new DomainException('Category nesting is limited to five levels.');
         }
+    }
+
+    private function nextGlCode(): string
+    {
+        $lastNumericCode = ItemCategory::withTrashed()
+            ->whereNotNull('gl_code')
+            ->pluck('gl_code')
+            ->filter(fn (string $code): bool => ctype_digit($code))
+            ->map(fn (string $code): int => (int) $code)
+            ->max();
+
+        $candidate = (string) max(self::FIRST_GL_CODE, ($lastNumericCode ?? self::FIRST_GL_CODE - 1) + 1);
+
+        while (ItemCategory::withTrashed()->where('gl_code', $candidate)->exists()) {
+            $candidate = (string) ((int) $candidate + 1);
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * Creates the item and its dependent catalog rows atomically.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function persistItem(ItemData $data, array $attributes): Item
+    {
+        return DB::transaction(function () use ($data, $attributes): Item {
+            $item = Item::create($attributes);
+            $this->syncSpecifications($item, $data->specifications);
+            $this->syncUnits($item, $data->units);
+
+            return $item;
+        });
+    }
+
+    private function nextItemCode(): string
+    {
+        $highestNumber = 0;
+        $width = 4;
+
+        foreach (Item::withTrashed()->where('code', 'like', self::ITEM_CODE_PREFIX.'%')->pluck('code') as $code) {
+            if (preg_match('/^NIV-(\d+)$/i', (string) $code, $matches) !== 1) {
+                continue;
+            }
+
+            $highestNumber = max($highestNumber, (int) $matches[1]);
+            $width = max($width, strlen($matches[1]));
+        }
+
+        do {
+            $highestNumber++;
+            $candidate = self::ITEM_CODE_PREFIX.str_pad((string) $highestNumber, $width, '0', STR_PAD_LEFT);
+        } while (Item::withTrashed()->where('code', $candidate)->exists());
+
+        return $candidate;
+    }
+
+    private function validateUniqueItemCode(string $code): void
+    {
+        if (Item::withTrashed()->where('code', $code)->exists()) {
+            throw new DomainException("The item code '{$code}' is already in use.");
+        }
+    }
+
+    private function isItemCodeUniqueViolation(QueryException $exception): bool
+    {
+        $message = strtolower($exception->getMessage());
+
+        return (str_contains($message, 'unique') || str_contains($message, 'duplicate'))
+            && (str_contains($message, 'items.code') || str_contains($message, 'items_code_unique'));
+    }
+
+    private function validateUniqueGlCode(string $glCode, ?ItemCategory $category = null): void
+    {
+        $query = ItemCategory::withTrashed()->where('gl_code', $glCode);
+
+        if ($category !== null) {
+            $query->whereKeyNot($category->id);
+        }
+
+        if ($query->exists()) {
+            throw new DomainException("The GL code '{$glCode}' is already in use.");
+        }
+    }
+
+    private function isGlCodeUniqueViolation(QueryException $exception): bool
+    {
+        $message = strtolower($exception->getMessage());
+
+        return str_contains($message, 'gl_code')
+            && (str_contains($message, 'unique') || str_contains($message, 'duplicate'));
     }
 
     private function validateUnit(UnitData $data): void

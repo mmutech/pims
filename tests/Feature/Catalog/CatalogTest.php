@@ -41,6 +41,33 @@ it('creates an item with its base unit and specifications', function () {
         ->and($item->standard_cost)->toBe('4500.5000');
 });
 
+it('generates NIV item codes and continues after the last code including soft-deleted items', function () {
+    $category = ItemCategory::factory()->create();
+    $unit = UnitOfMeasure::factory()->create();
+    $service = app(CatalogService::class);
+    $makeData = fn (string $code = '') => ItemData::fromArray([
+        'category_id' => $category->id,
+        'code' => $code,
+        'name' => 'Generated item',
+        'base_unit_of_measure_id' => $unit->id,
+    ]);
+
+    $first = $service->createItem($makeData());
+    $second = $service->createItem($makeData());
+    $last = Item::factory()->forCategory($category)->create([
+        'code' => 'NIV-0040',
+        'base_unit_of_measure_id' => $unit->id,
+    ]);
+    $last->delete();
+    $next = $service->createItem($makeData());
+
+    expect($first->code)->toBe('NIV-0001')
+        ->and($second->code)->toBe('NIV-0002')
+        ->and($next->code)->toBe('NIV-0041')
+        ->and(fn () => $service->createItem($makeData('NIV-0040')))
+        ->toThrow(DomainException::class, 'already in use');
+});
+
 it('prevents changing an item code once created', function () {
     $item = Item::factory()->create();
     $service = app(CatalogService::class);

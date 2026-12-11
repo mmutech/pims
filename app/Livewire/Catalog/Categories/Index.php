@@ -57,6 +57,8 @@ class Index extends Component
             'parent_id' => '',
             'code' => '',
             'name' => '',
+            'gl_code' => '',
+            'item_class' => '',
             'description' => '',
             'track_batches' => false,
             'track_serials' => false,
@@ -90,7 +92,7 @@ class Index extends Component
 
             $this->recordImport($result, 'categories');
 
-            if ($result->created > 0) {
+            if ($result->created > 0 || $result->updated > 0) {
                 $this->resetPage();
             }
         } catch (DomainException $exception) {
@@ -123,6 +125,8 @@ class Index extends Component
             'parent_id' => $category->parent_id !== null ? (string) $category->parent_id : '',
             'code' => $category->code,
             'name' => $category->name,
+            'gl_code' => (string) $category->gl_code,
+            'item_class' => (string) $category->item_class,
             'description' => (string) $category->description,
             'track_batches' => $category->track_batches,
             'track_serials' => $category->track_serials,
@@ -145,6 +149,8 @@ class Index extends Component
             'form.parent_id' => ['nullable', 'integer', Rule::exists('item_categories', 'id')],
             'form.code' => ['required', 'string', 'max:30', Rule::unique('item_categories', 'code')->ignore($category?->id)],
             'form.name' => ['required', 'string', 'max:150'],
+            'form.gl_code' => ['nullable', 'string', 'max:50'],
+            'form.item_class' => ['nullable', 'string', 'max:50'],
             'form.description' => ['nullable', 'string', 'max:2000'],
             'form.track_batches' => ['boolean'],
             'form.track_serials' => ['boolean'],

@@ -25,6 +25,14 @@
                     <dd class="mt-1 text-sm text-zinc-800 dark:text-zinc-100">{{ $item->category?->name ?? '—' }}</dd>
                 </div>
                 <div>
+                    <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">GL code</dt>
+                    <dd class="mt-1 text-sm text-zinc-800 dark:text-zinc-100">{{ $item->category?->gl_code ?? '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Item class</dt>
+                    <dd class="mt-1 text-sm text-zinc-800 dark:text-zinc-100">{{ $item->category?->item_class ?? '—' }}</dd>
+                </div>
+                <div>
                     <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Base unit</dt>
                     <dd class="mt-1 text-sm text-zinc-800 dark:text-zinc-100">{{ $item->baseUnit?->name }} ({{ $item->baseUnit?->symbol }})</dd>
                 </div>
@@ -59,19 +67,19 @@
             <div class="mt-4 space-y-3 text-sm">
                 <div class="flex items-center justify-between">
                     <span class="text-zinc-500 dark:text-zinc-400">Minimum stock</span>
-                    <span class="font-medium text-zinc-800 dark:text-zinc-100">{{ $item->minimum_stock }}</span>
+                    <span class="font-medium text-zinc-800 dark:text-zinc-100">{{ number_format((float) $item->minimum_stock, 2) }}</span>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-zinc-500 dark:text-zinc-400">Maximum stock</span>
-                    <span class="font-medium text-zinc-800 dark:text-zinc-100">{{ $item->maximum_stock ?? '—' }}</span>
+                    <span class="font-medium text-zinc-800 dark:text-zinc-100">{{ number_format((float) $item->maximum_stock, 2) ?? '—' }}</span>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-zinc-500 dark:text-zinc-400">Reorder level</span>
-                    <span class="font-medium text-zinc-800 dark:text-zinc-100">{{ $item->reorder_level }}</span>
+                    <span class="font-medium text-zinc-800 dark:text-zinc-100">{{ number_format((float) $item->reorder_level, 2) }}</span>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-zinc-500 dark:text-zinc-400">Reorder quantity</span>
-                    <span class="font-medium text-zinc-800 dark:text-zinc-100">{{ $item->reorder_quantity }}</span>
+                    <span class="font-medium text-zinc-800 dark:text-zinc-100">{{ number_format((float) $item->reorder_quantity, 2) }}</span>
                 </div>
                 <div class="flex items-center justify-between">
                     <span class="text-zinc-500 dark:text-zinc-400">Quality inspection</span>

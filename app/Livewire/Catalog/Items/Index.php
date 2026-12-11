@@ -2,19 +2,18 @@
 
 namespace App\Livewire\Catalog\Items;
 
+use App\Domain\Catalog\Models\CatalogItemImport;
 use App\Domain\Catalog\Models\Item;
 use App\Domain\Catalog\Models\ItemCategory;
 use App\Domain\Catalog\Models\UnitOfMeasure;
-use App\Domain\Catalog\Services\CatalogImportService;
 use App\Domain\Catalog\Services\CatalogService;
 use App\DTOs\Catalog\ItemData;
 use App\Enums\ItemTrackingType;
 use App\Enums\ValuationMethod;
 use App\Exports\Catalog\CatalogImportTemplateExport;
-use App\Imports\Catalog\ItemImport;
+use App\Jobs\Catalog\PrepareCatalogItemImport;
 use App\Livewire\Concerns\HandlesDomainActions;
 use App\Livewire\Concerns\ImportsCatalogSpreadsheets;
-use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -115,22 +114,33 @@ class Index extends Component
         $this->showImportModal = true;
     }
 
-    public function importItems(CatalogImportService $service): void
+    public function importItems(): void
     {
         $this->authorize('create', Item::class);
         $this->validateUpload();
 
-        try {
-            $result = $service->importItems($this->uploadedRows(new ItemImport));
+        $import = CatalogItemImport::create([
+            'user_id' => auth()->id(),
+            'original_filename' => $this->upload->getClientOriginalName(),
+        ]);
+        $path = $this->upload->store("catalog-item-imports/{$import->id}", 'local');
 
-            $this->recordImport($result, 'items');
+        if (! is_string($path) || $path === '') {
+            $import->update([
+                'status' => CatalogItemImport::STATUS_FAILED,
+                'failure_message' => 'The uploaded file could not be stored for background processing.',
+            ]);
+            $this->error('The uploaded file could not be stored for background processing.');
 
-            if ($result->created > 0) {
-                $this->resetPage();
-            }
-        } catch (DomainException $exception) {
-            $this->error($exception->getMessage());
+            return;
         }
+
+        $import->update(['source_path' => $path]);
+        PrepareCatalogItemImport::dispatch($import->id)->onConnection('database');
+        $this->importSummary = 'Upload queued. Rows will be processed in batches of up to 500.';
+        $this->importErrors = [];
+        $this->reset('upload');
+        $this->success('Item upload queued for background processing.');
     }
 
     /**
@@ -188,7 +198,7 @@ class Index extends Component
 
         $this->validate([
             'form.category_id' => ['required', 'integer', Rule::exists('item_categories', 'id')],
-            'form.code' => ['required', 'string', 'max:30', Rule::unique('items', 'code')->ignore($item?->id)],
+            'form.code' => [$item === null ? 'nullable' : 'required', 'string', 'max:30', Rule::unique('items', 'code')->ignore($item?->id)],
             'form.name' => ['required', 'string', 'max:200'],
             'form.description' => ['nullable', 'string', 'max:5000'],
             'form.brand' => ['nullable', 'string', 'max:100'],
@@ -277,6 +287,10 @@ class Index extends Component
 
         return view('livewire.catalog.items.index', [
             'items' => $items,
+            'latestItemImport' => CatalogItemImport::query()
+                ->where('user_id', auth()->id())
+                ->latest('id')
+                ->first(),
             'categories' => ItemCategory::query()->orderBy('name')->get(['id', 'code', 'name']),
             'units' => UnitOfMeasure::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'symbol']),
             'trackingOptions' => ItemTrackingType::cases(),

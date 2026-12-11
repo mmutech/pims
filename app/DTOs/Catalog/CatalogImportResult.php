@@ -11,6 +11,7 @@ final readonly class CatalogImportResult
      */
     public function __construct(
         public int $created,
+        public int $updated,
         public int $skipped,
         public array $errors = [],
     ) {}
@@ -22,12 +23,16 @@ final readonly class CatalogImportResult
 
     public function summary(string $label): string
     {
-        $noun = $this->created === 1 ? Str::singular($label) : $label;
+        $singular = Str::singular($label);
 
         $parts = [
-            "{$this->created} {$noun} created",
-            "{$this->skipped} duplicate code".($this->skipped === 1 ? '' : 's').' skipped',
+            "{$this->created} ".($this->created === 1 ? $singular : $label).' created',
+            "{$this->updated} ".($this->updated === 1 ? $singular : $label).' updated',
         ];
+
+        if ($this->skipped > 0) {
+            $parts[] = "{$this->skipped} duplicate code".($this->skipped === 1 ? '' : 's').' skipped';
+        }
 
         if ($this->failed() > 0) {
             $parts[] = "{$this->failed()} row".($this->failed() === 1 ? '' : 's').' failed';

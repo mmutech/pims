@@ -29,6 +29,8 @@ final class CatalogImportTemplateExport implements FromArray, ShouldAutoSize, Wi
             headings: [
                 'code',
                 'name',
+                'gl_code',
+                'item_class',
                 'parent_code',
                 'description',
                 'track_batches',
@@ -39,6 +41,8 @@ final class CatalogImportTemplateExport implements FromArray, ShouldAutoSize, Wi
             sample: [
                 'code' => 'CAT-CABLES',
                 'name' => 'Cables & Conductors',
+                'gl_code' => '',
+                'item_class' => '',
                 'parent_code' => '',
                 'description' => 'Low and medium voltage cables',
                 'track_batches' => 0,
@@ -74,7 +78,7 @@ final class CatalogImportTemplateExport implements FromArray, ShouldAutoSize, Wi
                 'is_active',
             ],
             sample: [
-                'code' => 'ITM-0001',
+                'code' => '',
                 'name' => '11kV Drop-out Fuse',
                 'category_code' => 'CAT-CABLES',
                 'base_unit_code' => 'EA',

@@ -65,10 +65,10 @@ Demand ──► Purchase Requisition ──► Approval ──► RFQ ──►
 ### 2.4 Catalogue master data
 
 1. **Create** — Authorized users maintain item categories and items manually or by uploading an XLSX/CSV file from the catalog list screens; downloadable templates document the expected headings.
-2. **Import rules** — Imports create new records only. Existing codes (including soft-deleted records) are skipped and reported as duplicates; each remaining row is validated independently so one bad row does not stop the file.
-3. **References** — Category `parent_code` values may target an existing category or another row in the same upload, resolved over multiple passes to allow any row order. Item `category_code` and `base_unit_code` must already exist.
+2. **Import rules** — Imports upsert by code. Unknown codes create records; existing codes (including soft-deleted records, which are restored) update the record in place, with blank cells keeping the current value. Codes repeated inside one file are skipped and reported as duplicates; each row is validated independently so one bad row does not stop the file.
+3. **References** — Category `parent_code` values may target an existing category or another row in the same upload, resolved over multiple passes to allow any row order; a blank parent on an update keeps the current parent. Item `category_code` and `base_unit_code` must already exist; a blank reference on an update keeps the current category or base unit.
 4. **Precision and enums** — Quantities and costs are normalized to fixed decimal scales through the shared decimal helper; tracking type, valuation method, and boolean columns accept documented aliases and reject unknown values.
-5. **Domain path** — Every created record still passes through `CatalogService`, so manual entry and import share the same validation and audit behavior. Codes remain uppercase, unique, and immutable.
+5. **Domain path** — Every created or updated record still passes through `CatalogService`, so manual entry and import share the same validation and audit behavior. Item updates preserve existing specifications and non-base units unless the spreadsheet schema supplies them. Codes remain uppercase, unique, and immutable.
 
 ## 3. Supplier management
 

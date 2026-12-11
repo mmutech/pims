@@ -19,9 +19,10 @@ use ValueError;
 /**
  * Spreadsheet import for catalog master data.
  *
- * Rows are validated individually, existing codes are skipped, and every
- * mutation still goes through CatalogService so import and manual entry share
- * the same domain rules.
+ * Rows are matched by code: unknown codes create records, existing codes update
+ * the record in place, and blank cells keep the current value on update. Codes
+ * repeated inside one file are skipped. Every mutation still goes through
+ * CatalogService so import and manual entry share the same domain rules.
  */
 final class CatalogImportService
 {
@@ -29,7 +30,20 @@ final class CatalogImportService
 
     public function importCategories(Collection $rows): CatalogImportResult
     {
-        $codes = $this->codeMap(ItemCategory::withTrashed()->get(['id', 'code']));
+        /** @var array<string, ItemCategory> $existing */
+        $existing = ItemCategory::withTrashed()
+            ->get()
+            ->mapWithKeys(fn (ItemCategory $category): array => [strtoupper((string) $category->code) => $category])
+            ->all();
+
+        $codes = [];
+        $codesById = [];
+
+        foreach ($existing as $code => $category) {
+            $codes[$code] = (int) $category->id;
+            $codesById[(int) $category->id] = $code;
+        }
+
         $queuedCodes = [];
         $pending = [];
         $skipped = 0;
@@ -43,20 +57,25 @@ final class CatalogImportService
 
                 $this->required((string) $code, 'code');
 
-                if (isset($codes[$code]) || isset($queuedCodes[$code])) {
+                if (isset($queuedCodes[$code])) {
                     $skipped++;
 
                     continue;
                 }
 
-                $payload = $this->categoryPayload($row);
+                $model = $existing[$code] ?? null;
+                $payload = $this->categoryPayload($row, $model);
                 $data = CategoryData::fromArray($payload);
 
                 $this->required($data->name, 'name');
 
                 $parentCode = $this->codeCell($row->get('parent_code'));
 
-                if ($parentCode === $data->code) {
+                if ($parentCode === null && $model !== null && $model->parent_id !== null) {
+                    $parentCode = $codesById[(int) $model->parent_id] ?? null;
+                }
+
+                if ($parentCode !== null && $parentCode === $data->code) {
                     throw new DomainException('A category cannot be its own parent.');
                 }
 
@@ -67,6 +86,7 @@ final class CatalogImportService
                     'parent_code' => $parentCode,
                     'payload' => $payload,
                     'code' => $data->code,
+                    'existing' => $model,
                 ];
             } catch (DomainException|InvalidArgumentException|ValueError $exception) {
                 $errors[] = "Row {$line}: {$exception->getMessage()}";
@@ -74,9 +94,10 @@ final class CatalogImportService
         }
 
         $created = 0;
+        $updated = 0;
 
         // Resolve parents in rounds so a child may appear before its parent in
-        // the same file. Rows whose parent is never created are reported.
+        // the same file. Rows whose parent is never available are reported.
         while ($pending !== []) {
             $progress = false;
 
@@ -91,10 +112,22 @@ final class CatalogImportService
                     $payload = $entry['payload'];
                     $payload['parent_id'] = $parentCode !== null ? $codes[$parentCode] : null;
 
-                    $category = $this->catalog->createCategory(CategoryData::fromArray($payload));
+                    $model = $entry['existing'];
 
-                    $codes[$entry['code']] = $category->id;
-                    $created++;
+                    if ($model !== null) {
+                        if ($model->trashed()) {
+                            $model->restore();
+                        }
+
+                        $this->catalog->updateCategory($model, CategoryData::fromArray($payload));
+                        $updated++;
+                    } else {
+                        $category = $this->catalog->createCategory(CategoryData::fromArray($payload));
+
+                        $codes[$entry['code']] = (int) $category->id;
+                        $created++;
+                    }
+
                     $progress = true;
                     unset($pending[$key]);
                 } catch (DomainException|InvalidArgumentException|ValueError $exception) {
@@ -112,65 +145,87 @@ final class CatalogImportService
             }
         }
 
-        return new CatalogImportResult($created, $skipped, $errors);
+        return new CatalogImportResult($created, $updated, $skipped, $errors);
     }
 
-    public function importItems(Collection $rows): CatalogImportResult
+    /**
+     * @param  array<string, true>  $seenCodes  Codes successfully handled by prior chunks in this upload
+     */
+    public function importItems(Collection $rows, array &$seenCodes = [], int $lineOffset = 0): CatalogImportResult
     {
         $categories = $this->codeMap(ItemCategory::query()->get(['id', 'code']));
         $units = $this->codeMap(UnitOfMeasure::query()->get(['id', 'code']));
-        $existingCodes = $this->codeMap(Item::withTrashed()->get(['id', 'code']));
+
+        /** @var array<string, Item> $existing */
+        $existing = Item::withTrashed()
+            ->with(['specifications', 'units'])
+            ->get()
+            ->mapWithKeys(fn (Item $item): array => [strtoupper((string) $item->code) => $item])
+            ->all();
 
         $created = 0;
+        $updated = 0;
         $skipped = 0;
         $errors = [];
 
         foreach ($rows as $index => $row) {
-            $line = $index + 2;
+            $line = $index + $lineOffset + 2;
 
             try {
                 $code = $this->codeCell($row->get('code'));
 
-                $this->required((string) $code, 'code');
-
-                if (isset($existingCodes[$code])) {
+                if ($code !== null && isset($seenCodes[$code])) {
                     $skipped++;
 
                     continue;
                 }
 
-                $payload = $this->itemPayload($row, $categories, $units, $line);
+                $model = $code !== null ? ($existing[$code] ?? null) : null;
+                $payload = $this->itemPayload($row, $categories, $units, $line, $model);
                 $data = ItemData::fromArray($payload);
 
                 $this->required($data->name, 'name');
 
-                $item = $this->catalog->createItem($data);
+                if ($model !== null) {
+                    if ($model->trashed()) {
+                        $model->restore();
+                    }
 
-                $existingCodes[$data->code] = $item->id;
-                $created++;
+                    $this->catalog->updateItem($model, $data);
+                    $updated++;
+                } else {
+                    $this->catalog->createItem($data);
+                    $created++;
+                }
+
+                if ($code !== null) {
+                    $seenCodes[$code] = true;
+                }
             } catch (DomainException|InvalidArgumentException|ValueError $exception) {
                 $errors[] = "Row {$line}: {$exception->getMessage()}";
             }
         }
 
-        return new CatalogImportResult($created, $skipped, $errors);
+        return new CatalogImportResult($created, $updated, $skipped, $errors);
     }
 
     /**
      * @param  Collection<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function categoryPayload(Collection $row): array
+    private function categoryPayload(Collection $row, ?ItemCategory $existing = null): array
     {
         return [
             'code' => $this->codeCell($row->get('code')),
-            'name' => $this->textCell($row->get('name')),
+            'name' => $this->textOrFallback($row->get('name'), $existing?->name, ''),
             'parent_id' => null,
-            'description' => $this->textOrNull($row->get('description')),
-            'track_batches' => $this->booleanCell($row->get('track_batches'), false),
-            'track_serials' => $this->booleanCell($row->get('track_serials'), false),
-            'requires_quality_inspection' => $this->booleanCell($row->get('requires_quality_inspection'), true),
-            'is_active' => $this->booleanCell($row->get('is_active'), true),
+            'gl_code' => $this->textOrFallback($row->get('gl_code'), $existing?->gl_code, null),
+            'item_class' => $this->textOrFallback($row->get('item_class'), $existing?->item_class, null),
+            'description' => $this->textOrFallback($row->get('description'), $existing?->description, null),
+            'track_batches' => $this->booleanCell($row->get('track_batches'), $existing?->track_batches ?? false),
+            'track_serials' => $this->booleanCell($row->get('track_serials'), $existing?->track_serials ?? false),
+            'requires_quality_inspection' => $this->booleanCell($row->get('requires_quality_inspection'), $existing?->requires_quality_inspection ?? true),
+            'is_active' => $this->booleanCell($row->get('is_active'), $existing?->is_active ?? true),
         ];
     }
 
@@ -180,28 +235,60 @@ final class CatalogImportService
      * @param  array<string, int>  $units
      * @return array<string, mixed>
      */
-    private function itemPayload(Collection $row, array $categories, array $units, int $line): array
+    private function itemPayload(Collection $row, array $categories, array $units, int $line, ?Item $existing = null): array
     {
         return [
             'code' => $this->codeCell($row->get('code')),
-            'name' => $this->textCell($row->get('name')),
-            'category_id' => $this->resolveReference($row->get('category_code'), $categories, 'category code', $line),
-            'base_unit_of_measure_id' => $this->resolveReference($row->get('base_unit_code'), $units, 'base unit code', $line),
-            'tracking_type' => $this->enumValue($row->get('tracking_type'), ItemTrackingType::class, 'tracking type', ItemTrackingType::None->value),
-            'description' => $this->textOrNull($row->get('description')),
-            'brand' => $this->textOrNull($row->get('brand')),
-            'model' => $this->textOrNull($row->get('model')),
-            'manufacturer_part_number' => $this->textOrNull($row->get('manufacturer_part_number')),
-            'minimum_stock' => (string) $this->decimalCell($row->get('minimum_stock'), 'minimum stock'),
-            'maximum_stock' => $this->decimalCell($row->get('maximum_stock'), 'maximum stock', null),
-            'reorder_level' => (string) $this->decimalCell($row->get('reorder_level'), 'reorder level'),
-            'reorder_quantity' => (string) $this->decimalCell($row->get('reorder_quantity'), 'reorder quantity'),
-            'standard_cost' => (string) $this->decimalCell($row->get('standard_cost'), 'standard cost'),
-            'valuation_method' => $this->enumValue($row->get('valuation_method'), ValuationMethod::class, 'valuation method', ValuationMethod::WeightedAverage->value),
-            'requires_quality_inspection' => $this->booleanCell($row->get('requires_quality_inspection'), true),
-            'shelf_life_days' => $this->integerCell($row->get('shelf_life_days'), 'shelf life days'),
-            'is_active' => $this->booleanCell($row->get('is_active'), true),
+            'name' => $this->textOrFallback($row->get('name'), $existing?->name, ''),
+            'category_id' => $this->resolveReferenceOrExisting($row->get('category_code'), $categories, 'category code', $line, $existing?->category_id),
+            'base_unit_of_measure_id' => $this->resolveReferenceOrExisting($row->get('base_unit_code'), $units, 'base unit code', $line, $existing?->base_unit_of_measure_id),
+            'tracking_type' => $this->enumValue($row->get('tracking_type'), ItemTrackingType::class, 'tracking type', $existing?->tracking_type->value ?? ItemTrackingType::None->value),
+            'description' => $this->textOrFallback($row->get('description'), $existing?->description, null),
+            'brand' => $this->textOrFallback($row->get('brand'), $existing?->brand, null),
+            'model' => $this->textOrFallback($row->get('model'), $existing?->model, null),
+            'manufacturer_part_number' => $this->textOrFallback($row->get('manufacturer_part_number'), $existing?->manufacturer_part_number, null),
+            'minimum_stock' => (string) $this->decimalCell($row->get('minimum_stock'), 'minimum stock', $existing?->minimum_stock ?? '0.0000'),
+            'maximum_stock' => $this->decimalCell($row->get('maximum_stock'), 'maximum stock', $existing?->maximum_stock),
+            'reorder_level' => (string) $this->decimalCell($row->get('reorder_level'), 'reorder level', $existing?->reorder_level ?? '0.0000'),
+            'reorder_quantity' => (string) $this->decimalCell($row->get('reorder_quantity'), 'reorder quantity', $existing?->reorder_quantity ?? '0.0000'),
+            'standard_cost' => (string) $this->decimalCell($row->get('standard_cost'), 'standard cost', $existing?->standard_cost ?? '0.0000'),
+            'valuation_method' => $this->enumValue($row->get('valuation_method'), ValuationMethod::class, 'valuation method', $existing?->valuation_method->value ?? ValuationMethod::WeightedAverage->value),
+            'requires_quality_inspection' => $this->booleanCell($row->get('requires_quality_inspection'), $existing?->requires_quality_inspection ?? true),
+            'shelf_life_days' => $this->integerCell($row->get('shelf_life_days'), 'shelf life days', $existing?->shelf_life_days),
+            'is_active' => $this->booleanCell($row->get('is_active'), $existing?->is_active ?? true),
+            'specifications' => $existing !== null ? $this->existingSpecifications($existing) : [],
+            'units' => $existing !== null ? $this->existingUnits($existing) : [],
         ];
+    }
+
+    /**
+     * @return list<array{attribute: string, value: string, unit_of_measure_id: int|null}>
+     */
+    private function existingSpecifications(Item $item): array
+    {
+        return $item->specifications
+            ->map(fn ($specification): array => [
+                'attribute' => (string) $specification->attribute,
+                'value' => (string) $specification->value,
+                'unit_of_measure_id' => $specification->unit_of_measure_id,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<array{unit_of_measure_id: int, conversion_factor: string}>
+     */
+    private function existingUnits(Item $item): array
+    {
+        return $item->units
+            ->where('is_base', false)
+            ->map(fn ($unit): array => [
+                'unit_of_measure_id' => (int) $unit->unit_of_measure_id,
+                'conversion_factor' => (string) $unit->conversion_factor,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -213,6 +300,20 @@ final class CatalogImportService
         return $models
             ->mapWithKeys(fn ($model): array => [strtoupper((string) $model->code) => (int) $model->id])
             ->all();
+    }
+
+    /**
+     * @param  array<string, int>  $references
+     */
+    private function resolveReferenceOrExisting(mixed $value, array $references, string $label, int $line, ?int $existingId): int
+    {
+        $code = $this->codeCell($value);
+
+        if ($code === null && $existingId !== null) {
+            return $existingId;
+        }
+
+        return $this->resolveReference($value, $references, $label, $line);
     }
 
     /**
@@ -252,11 +353,15 @@ final class CatalogImportService
         return $value === null ? '' : trim((string) $value);
     }
 
-    private function textOrNull(mixed $value): ?string
+    private function textOrFallback(mixed $value, ?string $fallback, ?string $default): ?string
     {
         $text = $this->textCell($value);
 
-        return $text === '' ? null : $text;
+        if ($text !== '') {
+            return $text;
+        }
+
+        return $fallback ?? $default;
     }
 
     private function booleanCell(mixed $value, bool $default): bool
@@ -293,10 +398,10 @@ final class CatalogImportService
         return Decimal::normalize($raw);
     }
 
-    private function integerCell(mixed $value, string $label): ?int
+    private function integerCell(mixed $value, string $label, ?int $default = null): ?int
     {
         if ($value === null || trim((string) $value) === '') {
-            return null;
+            return $default;
         }
 
         $integer = filter_var(trim((string) $value), FILTER_VALIDATE_INT);

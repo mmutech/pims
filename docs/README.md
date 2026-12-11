@@ -20,6 +20,7 @@ This directory is the authoritative design record for the Enterprise Inventory M
 | 12 | [UI Navigation & Screens](12-ui-navigation-and-screens.md) | Navigation, screens, states, responsiveness |
 | 13 | [Phase 1 Foundation Design](13-phase1-foundation-design.md) | Approved design for the implemented foundation |
 | 14 | [System Test Cases and Flow](14-system-test-cases-and-flow.md) | Written end-to-end flow and acceptance/regression cases |
+| 15 | [Mobile Stock Count App](15-mobile-stock-count.md) | Expo/React Native count app, mobile API, auth, and run steps |
 
 ## Implementation status
 

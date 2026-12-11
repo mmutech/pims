@@ -24,18 +24,18 @@ class DocumentSequence extends Model
         ];
     }
 
-    public function preview(): string
+    public function preview(?int $nextNumber = null, ?int $padding = null, ?int $month = null): string
     {
-        if ($this->document_type === \App\Enums\DocumentType::StockCount->value) {
-            return sprintf(
-                '%s/%s/%02d/%s',
-                $this->prefix,
-                $this->year,
-                (int) now()->format('n'),
-                str_pad((string) $this->next_number, $this->padding, '0', STR_PAD_LEFT),
-            );
-        }
+        $nextNumber ??= $this->next_number;
+        $padding ??= $this->padding;
+        $month ??= (int) now()->format('n');
 
-        return sprintf('%s/%s/%s', $this->prefix, $this->year, str_pad((string) $this->next_number, $this->padding, '0', STR_PAD_LEFT));
+        return sprintf(
+            '%s/%s/%02d/%s',
+            $this->prefix,
+            $this->year,
+            $month,
+            str_pad((string) $nextNumber, $padding, '0', STR_PAD_LEFT),
+        );
     }
 }

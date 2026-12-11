@@ -28,6 +28,11 @@ class ItemPolicy
         return $user->can(Permissions::ITEMS_CREATE);
     }
 
+    public function upload(User $user): bool
+    {
+        return $user->hasRole('System Administrator');
+    }
+
     public function update(User $user, Item $item): bool
     {
         return $user->can(Permissions::ITEMS_UPDATE);

@@ -10,7 +10,7 @@ use Database\Seeders\SettingsSeeder;
 it('writes an in-app notification even when email delivery is disabled', function () {
     $user = User::factory()->create();
 
-    app(NotificationService::class)->send($user, 'Stock received', 'PO/2026/00001 was received.', [
+    app(NotificationService::class)->send($user, 'Stock received', 'PO/2026/12/00001 was received.', [
         'category' => NotificationCategory::DOCUMENT,
         'type' => 'document_received',
         'icon' => 'document-check',
@@ -21,7 +21,7 @@ it('writes an in-app notification even when email delivery is disabled', functio
 
     expect($notification->data)->toMatchArray([
         'title' => 'Stock received',
-        'message' => 'PO/2026/00001 was received.',
+        'message' => 'PO/2026/12/00001 was received.',
         'category' => NotificationCategory::DOCUMENT,
         'type' => 'document_received',
         'icon' => 'document-check',

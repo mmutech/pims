@@ -1,12 +1,16 @@
 <div class="space-y-6">
     <x-page-header title="Catalog Items" description="Materials, equipment, and consumables available for procurement and issue.">
         <x-slot name="actions">
-            @can('create', App\Domain\Catalog\Models\Item::class)
+            @canany(['upload', 'create'], App\Domain\Catalog\Models\Item::class)
                 <div class="flex flex-wrap gap-2">
-                    <flux:button variant="ghost" icon="arrow-up-tray" wire:click="openImport">Upload items</flux:button>
-                    <flux:button variant="primary" icon="plus" wire:click="openCreate">New item</flux:button>
+                    @can('upload', App\Domain\Catalog\Models\Item::class)
+                        <flux:button variant="ghost" icon="arrow-up-tray" wire:click="openImport">Upload items</flux:button>
+                    @endcan
+                    @can('create', App\Domain\Catalog\Models\Item::class)
+                        <flux:button variant="primary" icon="plus" wire:click="openCreate">New item</flux:button>
+                    @endcan
                 </div>
-            @endcan
+            @endcanany
         </x-slot>
     </x-page-header>
 
@@ -102,6 +106,7 @@
         </flux:table>
     </flux:card>
 
+    @can('upload', App\Domain\Catalog\Models\Item::class)
     <flux:modal wire:model="showImportModal" class="md:w-[44rem]">
         <div class="space-y-4">
             <div>
@@ -189,6 +194,7 @@
             </div>
         </div>
     </flux:modal>
+    @endcan
 
     <flux:modal wire:model="showForm" class="md:w-[48rem]">
         <form wire:submit="save" class="space-y-4">

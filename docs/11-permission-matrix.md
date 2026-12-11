@@ -58,6 +58,8 @@ Actions: `view`, `create`, `update`, `delete`, `approve`, `manage`, `post`, `rev
 | `catalog.units.view/create/update/delete` | Units of measure |
 | `catalog.items.view/create/update/delete` | Items, units, specifications, batches, serials |
 
+Spreadsheet catalog uploads and import-template downloads are limited to the System Administrator and Super Administrator roles, separately from catalog create permissions.
+
 ### Supplier
 
 | Permission | Description |
@@ -227,7 +229,7 @@ Segregation of duties for Phase 6:
 
 Permission groups: `inventory.adjustments.*`, `stocktaking.counts.*`, `stocktaking.reconciliations.*`, and `stocktaking.reconcile`.
 
-| Permission | Sys Admin | Executive | Procurement Manager | Procurement Officer | Warehouse Manager | Project Manager | Dept Requester | Store Officer | Quality Inspector | Auditor |
+| Permission | Sys Admin | Executive | Procurement Manager | Procurement Officer | Inventory Officer | Project Manager | Dept Requester | Store Officer | Quality Inspector | Auditor |
 |------------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | `inventory.adjustments.view` | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |
 | `inventory.adjustments.create` | | | | | Y | | | Y | | |
@@ -254,7 +256,7 @@ Permission groups: `inventory.adjustments.*`, `stocktaking.counts.*`, `stocktaki
 | `stocktaking.reconciliations.approve` | | | | | Y | | | | | |
 | `stocktaking.reconciliations.post` | | | | | Y | | | | | |
 
-`Super Administrator` receives every permission through `Permissions::all()`. Global roles (`System Administrator`, `Executive`, `Auditor`) receive all Phase 7 `.view` permissions but no write abilities. Warehouse Manager holds the full inventory-control set; Store Officer can prepare counts, count, recount, analyse, prepare reconciliations, and create/submit adjustments but cannot post or reverse adjustments, adjust/complete counts, or approve/post reconciliations; Quality Inspector can count but not adjust.
+`Super Administrator` receives every permission through `Permissions::all()`. Global roles (`System Administrator`, `Executive`, `Auditor`) receive all Phase 7 `.view` permissions but no write abilities. Inventory Officer holds the full inventory-control set and can approve adjustments assigned through the default workflow; Store Officer can prepare counts, count, recount, analyse, prepare reconciliations, and create/submit adjustments but cannot post or reverse adjustments, adjust/complete counts, or approve/post reconciliations; Quality Inspector can count but not adjust.
 
 Segregation of duties for Phase 7:
 

@@ -28,6 +28,11 @@ class ItemCategoryPolicy
         return $user->can(Permissions::CATEGORIES_CREATE);
     }
 
+    public function upload(User $user): bool
+    {
+        return $user->hasRole('System Administrator');
+    }
+
     public function update(User $user, ItemCategory $category): bool
     {
         return $user->can(Permissions::CATEGORIES_UPDATE);

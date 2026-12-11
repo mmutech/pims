@@ -3,8 +3,14 @@
 use App\Domain\Stocktaking\Services\StockAdjustmentService;
 use App\Domain\Stocktaking\Services\StockCountService;
 use App\Domain\Stocktaking\Services\StockReconciliationService;
+use App\Domain\Workflow\Models\ApprovalFlow;
+use App\Enums\ApprovalAssigneeType;
 use App\Domain\Stocktaking\Models\StockCount;
 use App\Models\User;
+use Database\Seeders\ApprovalFlowSeeder;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RoleSeeder;
+use Spatie\Permission\Models\Role;
 
 it('allows inventory officers to manage the stock count lifecycle', function () {
     $context = $this->makeStocktakingContext(stock: '100.0000', unitCost: '100.0000');
@@ -14,6 +20,30 @@ it('allows inventory officers to manage the stock count lifecycle', function () 
     expect($inventoryOfficer->can('create', StockCount::class))->toBeTrue()
         ->and($inventoryOfficer->can('count', $count))->toBeTrue()
         ->and($inventoryOfficer->can('adjust', $count))->toBeTrue();
+});
+
+it('adds inventory officers to the default stock adjustment approval route when reseeded', function () {
+    $this->seed([
+        PermissionSeeder::class,
+        RoleSeeder::class,
+        ApprovalFlowSeeder::class,
+    ]);
+
+    $flow = ApprovalFlow::query()->where('document_type', 'stock_adjustment')->firstOrFail();
+    $stage = $flow->stages()->orderBy('sequence')->firstOrFail();
+    $roleId = Role::findByName('Inventory Officer')->id;
+    $assignment = $stage->assignments()
+        ->where('assignee_type', ApprovalAssigneeType::Role->value)
+        ->where('role_id', $roleId)
+        ->firstOrFail();
+
+    $assignment->delete();
+    $this->seed(ApprovalFlowSeeder::class);
+
+    expect($stage->assignments()
+        ->where('assignee_type', ApprovalAssigneeType::Role->value)
+        ->where('role_id', $roleId)
+        ->count())->toBe(1);
 });
 
 it('scopes stocktaking documents to warehouses the user may access', function () {

@@ -109,14 +109,14 @@ class Index extends Component
 
     public function openImport(): void
     {
-        $this->authorize('create', Item::class);
+        $this->authorize('upload', Item::class);
         $this->resetImport();
         $this->showImportModal = true;
     }
 
     public function importItems(): void
     {
-        $this->authorize('create', Item::class);
+        $this->authorize('upload', Item::class);
         $this->validateUpload();
 
         $import = CatalogItemImport::create([
@@ -148,7 +148,7 @@ class Index extends Component
      */
     public function downloadTemplate(string $format)
     {
-        $this->authorize('create', Item::class);
+        $this->authorize('upload', Item::class);
         abort_unless(in_array($format, ['xlsx', 'csv'], true), 404);
 
         return $this->templateDownload(

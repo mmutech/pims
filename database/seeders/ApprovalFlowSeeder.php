@@ -94,16 +94,19 @@ class ApprovalFlowSeeder extends Seeder
             [
                 'name' => 'Stock adjustment approval',
                 'document_type' => 'stock_adjustment',
-                'description' => 'Warehouse manager approval for inventory write-offs and corrections.',
+                'description' => 'Inventory officer or warehouse manager approval for inventory write-offs and corrections.',
                 'is_active' => true,
                 'stages' => [
                     [
-                        'name' => 'Warehouse manager approval',
+                        'name' => 'Inventory control approval',
                         'approval_mode' => ApprovalMode::AnyOne->value,
                         'sla_hours' => 48,
                         'is_final' => true,
                         'assignments' => [[
                             'assignee_type' => ApprovalAssigneeType::WarehouseManager->value,
+                        ], [
+                            'assignee_type' => ApprovalAssigneeType::Role->value,
+                            'role' => 'Inventory Officer',
                         ]],
                     ],
                 ],
@@ -217,6 +220,22 @@ class ApprovalFlowSeeder extends Seeder
             );
 
             if (! $flow->wasRecentlyCreated) {
+                if ($definition['document_type'] === 'stock_adjustment') {
+                    $stage = $flow->stages()->orderBy('sequence')->first();
+                    $inventoryOfficerRoleId = Role::findByName('Inventory Officer')->id;
+
+                    if ($stage !== null && ! $stage->assignments()
+                        ->where('assignee_type', ApprovalAssigneeType::Role->value)
+                        ->where('role_id', $inventoryOfficerRoleId)
+                        ->exists()) {
+                        $stage->assignments()->create([
+                            'assignee_type' => ApprovalAssigneeType::Role->value,
+                            'role_id' => $inventoryOfficerRoleId,
+                            'is_primary' => true,
+                        ]);
+                    }
+                }
+
                 continue;
             }
 

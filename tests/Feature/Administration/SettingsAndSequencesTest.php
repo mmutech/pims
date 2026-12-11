@@ -18,27 +18,32 @@ beforeEach(function () {
 it('allocates sequential document numbers with the configured format', function () {
     $service = app(DocumentSequenceService::class);
 
-    $first = $service->nextNumber(DocumentType::PurchaseOrder, 2026);
-    $second = $service->nextNumber(DocumentType::PurchaseOrder, 2026);
+    $first = $service->nextNumber(DocumentType::PurchaseOrder, 2026, 12);
+    $second = $service->nextNumber(DocumentType::PurchaseOrder, 2026, 12);
 
-    expect($first)->toBe('PO/2026/00001')
-        ->and($second)->toBe('PO/2026/00002');
+    expect($first)->toBe('PO/2026/12/00001')
+        ->and($second)->toBe('PO/2026/12/00002');
 });
 
-it('includes the month in stock count document numbers', function () {
+it('includes the month in every generated document number', function () {
     $service = app(DocumentSequenceService::class);
-    $first = $service->nextNumber(DocumentType::StockCount, 2026, 12);
-    $second = $service->nextNumber(DocumentType::StockCount, 2026, 12);
 
-    expect($first)->toBe('CNT/2026/12/00001')
-        ->and($second)->toBe('CNT/2026/12/00002');
+    foreach (DocumentType::cases() as $type) {
+        expect($service->nextNumber($type, 2026, 12))
+            ->toBe($type->prefix().'/2026/12/00001');
+    }
 });
 
 it('applies padding changes to document numbers', function () {
     $service = app(DocumentSequenceService::class);
     $sequence = $service->create(DocumentType::StockIssue, 'SIV', 2026, 7, 3, 'yearly');
 
-    expect($sequence->preview())->toBe('SIV/2026/007');
+    expect($sequence->preview(7, 3, 12))->toBe('SIV/2026/12/007');
+});
+
+it('rejects invalid months when generating document numbers', function () {
+    expect(fn () => app(DocumentSequenceService::class)->nextNumber(DocumentType::PurchaseOrder, 2026, 13))
+        ->toThrow(DomainException::class, 'Month must be between 1 and 12.');
 });
 
 it('rejects invalid document sequence settings', function () {
@@ -95,6 +100,7 @@ it('updates a document sequence through the administration screen', function () 
         ->set('form.next_number', 42)
         ->set('form.padding', 4)
         ->set('form.reset_policy', 'never')
+        ->assertSee(sprintf('MR/2026/%02d/0042', now()->month))
         ->call('save')
         ->assertHasNoErrors();
 
@@ -103,7 +109,7 @@ it('updates a document sequence through the administration screen', function () 
     expect($sequence->next_number)->toBe(42)
         ->and($sequence->padding)->toBe(4)
         ->and($sequence->reset_policy)->toBe('never')
-        ->and($sequence->preview())->toBe('MR/2026/0042');
+        ->and($sequence->preview(42, 4))->toBe(sprintf('MR/2026/%02d/0042', now()->month));
 });
 
 it('prevents unauthorized users from editing document sequences', function () {

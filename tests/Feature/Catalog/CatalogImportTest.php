@@ -12,12 +12,14 @@ use App\Livewire\Catalog\Items\Index as ItemsIndex;
 use App\Models\User;
 use App\Jobs\Catalog\PrepareCatalogItemImport;
 use App\Jobs\Catalog\ProcessCatalogItemImportBatch;
+use App\Support\Permissions;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->seed([PermissionSeeder::class, RoleSeeder::class]);
@@ -462,4 +464,55 @@ it('does not allow a non-creator role to open catalog uploads', function () {
 
     Livewire::test(CategoriesIndex::class)->call('openImport')->assertForbidden();
     Livewire::test(ItemsIndex::class)->call('openImport')->assertForbidden();
+});
+
+it('restricts catalog uploads to system and super administrators', function () {
+    $role = Role::create(['name' => 'Catalog Editor', 'guard_name' => 'web']);
+    $role->givePermissionTo([
+        Permissions::CATEGORIES_VIEW,
+        Permissions::CATEGORIES_CREATE,
+        Permissions::ITEMS_VIEW,
+        Permissions::ITEMS_CREATE,
+    ]);
+
+    $editor = User::factory()->create();
+    $editor->assignRole($role);
+    $this->actingAs($editor);
+
+    Livewire::test(CategoriesIndex::class)
+        ->assertSee('New category')
+        ->assertDontSee('Upload categories')
+        ->call('openImport')
+        ->assertForbidden();
+    Livewire::test(CategoriesIndex::class)->call('importCategories')->assertForbidden();
+    Livewire::test(CategoriesIndex::class)->call('downloadTemplate', 'csv')->assertForbidden();
+    Livewire::test(ItemsIndex::class)
+        ->assertSee('New item')
+        ->assertDontSee('Upload items')
+        ->call('openImport')
+        ->assertForbidden();
+    Livewire::test(ItemsIndex::class)->call('importItems')->assertForbidden();
+    Livewire::test(ItemsIndex::class)->call('downloadTemplate', 'csv')->assertForbidden();
+
+    $this->actingAs(User::factory()->withRole('System Administrator')->create());
+
+    Livewire::test(CategoriesIndex::class)
+        ->assertSee('Upload categories')
+        ->call('openImport')
+        ->assertSet('showImportModal', true);
+    Livewire::test(CategoriesIndex::class)
+        ->call('downloadTemplate', 'csv')
+        ->assertFileDownloaded('item-categories-template.csv');
+    Livewire::test(ItemsIndex::class)
+        ->assertSee('Upload items')
+        ->call('openImport')
+        ->assertSet('showImportModal', true);
+    Livewire::test(ItemsIndex::class)
+        ->call('downloadTemplate', 'csv')
+        ->assertFileDownloaded('catalog-items-template.csv');
+
+    $this->actingAs(User::factory()->superAdmin()->create());
+
+    Livewire::test(CategoriesIndex::class)->call('openImport')->assertSet('showImportModal', true);
+    Livewire::test(ItemsIndex::class)->call('openImport')->assertSet('showImportModal', true);
 });

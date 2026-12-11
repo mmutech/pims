@@ -77,14 +77,14 @@ class Index extends Component
 
     public function openImport(): void
     {
-        $this->authorize('create', ItemCategory::class);
+        $this->authorize('upload', ItemCategory::class);
         $this->resetImport();
         $this->showImportModal = true;
     }
 
     public function importCategories(CatalogImportService $service): void
     {
-        $this->authorize('create', ItemCategory::class);
+        $this->authorize('upload', ItemCategory::class);
         $this->validateUpload();
 
         try {
@@ -105,7 +105,7 @@ class Index extends Component
      */
     public function downloadTemplate(string $format)
     {
-        $this->authorize('create', ItemCategory::class);
+        $this->authorize('upload', ItemCategory::class);
         abort_unless(in_array($format, ['xlsx', 'csv'], true), 404);
 
         return $this->templateDownload(

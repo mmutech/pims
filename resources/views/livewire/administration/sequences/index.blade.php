@@ -1,5 +1,5 @@
 <div class="space-y-6">
-    <x-page-header title="Document Sequences" description="Numbering formats for procurement, warehouse, and stock documents." />
+    <x-page-header title="Document Sequences" description="Numbering format: prefix/year/month/sequence number." />
 
     <x-domain-feedback :message="$feedback" :type="$feedbackType" />
 
@@ -77,7 +77,7 @@
                 <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-800">
                     <div class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Preview</div>
                     <div class="mt-1 font-mono text-sm text-zinc-800 dark:text-zinc-100">
-                        {{ $editing->prefix }}/{{ $editing->year }}/{{ str_pad((string) $form['next_number'], (int) $form['padding'], '0', STR_PAD_LEFT) }}
+                        {{ $editing->preview((int) $form['next_number'], (int) $form['padding']) }}
                     </div>
                 </div>
             @endif

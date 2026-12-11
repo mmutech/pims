@@ -44,6 +44,10 @@ class DocumentSequenceService
         $year ??= (int) now()->format('Y');
         $month ??= (int) now()->format('n');
 
+        if ($month < 1 || $month > 12) {
+            throw new DomainException('Month must be between 1 and 12.');
+        }
+
         return DB::transaction(function () use ($type, $year, $month): string {
             $sequence = DocumentSequence::where('document_type', $type->value)
                 ->where('year', $year)
@@ -61,20 +65,13 @@ class DocumentSequenceService
                 ]);
             }
 
-            $number = $type === DocumentType::StockCount
-                ? sprintf(
-                    '%s/%s/%02d/%s',
-                    $sequence->prefix,
-                    $sequence->year,
-                    $month,
-                    str_pad((string) $sequence->next_number, $sequence->padding, '0', STR_PAD_LEFT),
-                )
-                : sprintf(
-                    '%s/%s/%s',
-                    $sequence->prefix,
-                    $sequence->year,
-                    str_pad((string) $sequence->next_number, $sequence->padding, '0', STR_PAD_LEFT),
-                );
+            $number = sprintf(
+                '%s/%s/%02d/%s',
+                $sequence->prefix,
+                $sequence->year,
+                $month,
+                str_pad((string) $sequence->next_number, $sequence->padding, '0', STR_PAD_LEFT),
+            );
 
             $sequence->increment('next_number');
 

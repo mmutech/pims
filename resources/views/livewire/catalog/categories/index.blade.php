@@ -1,12 +1,16 @@
 <div class="space-y-6">
     <x-page-header title="Item Categories" description="Hierarchical classification for catalog items and stock reporting.">
         <x-slot name="actions">
-            @can('create', App\Domain\Catalog\Models\ItemCategory::class)
+            @canany(['upload', 'create'], App\Domain\Catalog\Models\ItemCategory::class)
                 <div class="flex flex-wrap gap-2">
-                    <flux:button variant="ghost" icon="arrow-up-tray" wire:click="openImport">Upload categories</flux:button>
-                    <flux:button variant="primary" icon="plus" wire:click="openCreate">New category</flux:button>
+                    @can('upload', App\Domain\Catalog\Models\ItemCategory::class)
+                        <flux:button variant="ghost" icon="arrow-up-tray" wire:click="openImport">Upload categories</flux:button>
+                    @endcan
+                    @can('create', App\Domain\Catalog\Models\ItemCategory::class)
+                        <flux:button variant="primary" icon="plus" wire:click="openCreate">New category</flux:button>
+                    @endcan
                 </div>
-            @endcan
+            @endcanany
         </x-slot>
     </x-page-header>
 
@@ -126,6 +130,7 @@
         </form>
     </flux:modal>
 
+    @can('upload', App\Domain\Catalog\Models\ItemCategory::class)
     <flux:modal wire:model="showImportModal" class="md:w-[40rem]">
         <div class="space-y-4">
             <div>
@@ -168,6 +173,7 @@
             </div>
         </div>
     </flux:modal>
+    @endcan
 
     <flux:modal wire:model="showDeleteModal" class="md:w-96">
         <div class="space-y-4">

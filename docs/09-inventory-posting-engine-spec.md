@@ -211,7 +211,7 @@ Implemented in `App\Domain\Inventory\Services\InventoryPostingService`:
 - `StockDimension::resolve()` for deterministic warehouse/location/bin dimensions; only `warehouse` dimensions are issue-available.
 - `inventory_balances.batch_key` projection for portable uniqueness across nullable `batch_id`.
 - Receiving integration: GRN posts accepted quantities only; supplier returns post `return_out` with the available-stock guard.
-- `StockTransaction::sourceLabel()` resolves the originating document number (for example `GRN/2026/00001`) for transaction lists, falling back to the morph type and id.
+- `StockTransaction::sourceLabel()` resolves the originating document number (for example `GRN/2026/12/00001`) for transaction lists, falling back to the morph type and id.
 - `StockReservationService` reservation lifecycle: `reserve()`, `release()`, `expire()`, with multi-line header/line schema, warehouse-only dimensions, one open reservation per source, and `reserved <= on_hand` enforcement.
 - Reservation consumption: `StockPostingLineData::$reservationItemId` locks and validates the reservation line, adds reserved quantity back to the availability check, decrements reserved on issue, and records consumed quantity/status.
 - `InventoryValuationService` aggregates balances per warehouse/item into `inventory_valuation_snapshots`; regeneration updates the same row, enforced by a unique `(snapshot_date, warehouse_id, item_id)` index.

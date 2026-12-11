@@ -327,7 +327,7 @@ The sidebar shows **Receiving** (SRA, GRN, Supplier Returns) and **Inventory** (
 
 - Read-only list of posted stock transactions.
 - Columns: transaction number, type, source document, warehouse, status (posted/reversed), posted by/at, line count.
-- Source documents are resolved to their human-readable number (for example `GRN/2026/00001`) with a morph fallback.
+- Source documents are resolved to their human-readable number (for example `GRN/2026/12/00001`) with a morph fallback.
 - Ledger rows themselves are append-only and are not editable from the UI. A dedicated transaction detail screen remains deferred.
 
 ## 4D. Phase 6 distribution screens (implemented)

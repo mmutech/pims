@@ -98,7 +98,7 @@
 - `SupplierReturnService` posts `ReturnOut` through `InventoryPostingService` and relies on its available-stock guard; posted returns are immutable and serials are released when a draft is cancelled.
 - Rejected and quarantined quantities never enter an available stock dimension.
 - Policies: `StoreReceiptAdvicePolicy` (incl. `startInspection`, `createGoodsReceivedNote`), `QualityInspectionPolicy`, `GoodsReceivedNotePolicy`, `SupplierReturnPolicy`.
-- Roles/permissions: `receiving.sra.*`, `receiving.inspections.*`, `receiving.grn.*`, `receiving.returns.*`; new `Quality Inspector` role and `quality.inspector@disco.test` demo user.
+- Roles/permissions: `receiving.sra.*`, `receiving.inspections.*`, `receiving.grn.*`, `receiving.returns.*`; new `Quality Inspector` role and `quality.inspector@jedplc.com` demo user.
 - Screens: SRA (`index/form/show`), GRN (`index/show`), supplier returns (`index/form/show`).
 - Attachments: upload hooks are deferred to the Phase 8/9 document-management work.
 

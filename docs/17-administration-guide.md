@@ -285,8 +285,9 @@ an item cannot be deleted or deactivated while active items use it.
 **Catalog > Categories**
 
 - Categories can nest up to five levels.
-- Fields: unique code, name, parent, description, batch tracking, serial
-  tracking, quality-inspection requirement, active flag.
+- Fields: unique code, name, GL code (auto-generated from `2400001` when
+  blank), parent, description, batch tracking, serial tracking,
+  quality-inspection requirement, active flag.
 - A category cannot be its own parent or be moved under a descendant.
 - A category with active items cannot be deactivated.
 - A category with subcategories or items cannot be deleted.
@@ -300,7 +301,7 @@ an item cannot be deleted or deactivated while active items use it.
 Item codes are the system's primary reference and are immutable once created.
 Items support:
 
-- classification: category, brand, model, manufacturer part number,
+- classification: category, item class, brand, model, manufacturer part number,
 - stock policy: minimum, maximum, reorder level, reorder quantity,
 - valuation: standard cost and valuation method,
 - tracking: none, batch, serial, or batch and serial,

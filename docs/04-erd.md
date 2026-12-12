@@ -144,6 +144,7 @@ erDiagram
       bigint category_id FK
       varchar code UK
       varchar name
+      varchar item_class
       varchar tracking_type
       bigint base_unit_of_measure_id FK
       decimal minimum_stock

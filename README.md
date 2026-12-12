@@ -16,11 +16,13 @@ Procurement and inventory management platform for an electricity distribution co
 | 8 | Reporting and exports: dashboard KPIs, report centre, Excel/CSV/PDF exports, scheduled snapshots | Implemented |
 | 9 | Production hardening and deployment | Planned |
 
-Architecture and design records live in [`docs/`](docs/README.md).
+Notifications (in-app bell, inbox, low-stock and document-lifecycle alerts, encrypted SMTP settings), create-or-update spreadsheet imports for categories and items, item-level item class, and a React Native stock-count app are also implemented.
+
+Architecture and design records live in [`docs/`](docs/README.md); operational and user guides are documents 16–22 there.
 
 ## Requirements
 
-- PHP 8.3+
+- PHP 8.2+ (tested on PHP 8.5)
 - Composer
 - Node.js 20+ and npm
 - MySQL 9.x (local) or PostgreSQL 16+ (production target)
@@ -53,16 +55,22 @@ All seeded demo users use password `password`.
 
 | Email | Role |
 |-------|------|
-| `superadmin@disco.test` | Super Administrator |
-| `executive@disco.test` | Executive |
-| `auditor@disco.test` | Auditor |
-| `procurement.manager@disco.test` | Procurement Manager |
-| `procurement.officer@disco.test` | Procurement Officer |
-| `requester@disco.test` | Department Requester |
-| `warehouse.manager@disco.test` | Warehouse Manager |
-| `store.officer@disco.test` | Store Officer |
-| `quality.inspector@disco.test` | Quality Inspector |
-| `abuja.manager@disco.test` | Warehouse Manager (Abuja) |
+| `admin@jedplc.com` | Super Administrator |
+| `sysadmin@jedplc.com` | System Administrator |
+| `executive@jedplc.com` | Executive |
+| `procurement.manager@jedplc.com` | Procurement Manager |
+| `procurement.officer@jedplc.com` | Procurement Officer |
+| `inventory.officer@jedplc.com` | Inventory Officer |
+| `store.officer@jedplc.com` | Store Officer |
+| `project.manager@jedplc.com` | Project Manager |
+| `requester@jedplc.com` | Department Requester |
+| `auditor@jedplc.com` | Auditor |
+| `jos.manager@jedplc.com` | Inventory Officer (Jos Metro) |
+| `quality.inspector@jedplc.com` | Quality Inspector |
+
+Change or deactivate these accounts before production. See the
+[Administration Guide](docs/17-administration-guide.md) and
+[Operations Runbook](docs/20-operations-runbook.md).
 
 ## Core rules
 
@@ -85,9 +93,17 @@ vendor/bin/pint --test
 npm run build
 ```
 
+Inside `mobile/`:
+
+```bash
+npx tsc --noEmit
+npm run lint
+npx expo-doctor
+```
+
 Tests use MySQL `ims_testing` because the local PHP build has no `pdo_sqlite`. Migrations are written to run on both MySQL and PostgreSQL.
 
-Phase 8 verification: the full suite passes **300 tests / 1421 assertions** (evidence: `storage/logs/full-test-run-phase8.txt`). Phase 8 adds **23 reporting tests / 264 assertions** (`tests/Feature/Reporting`) covering ledger reconciliation and valuation, mismatch detection, warehouse scope, throughput, project consumption scope, procurement visibility and filters, slow-moving and audit reports, CSV/Excel/PDF exports, export permission denial and unknown keys, scoped export parity, Excel number formats, snapshot capture/upsert, the scheduled snapshot job, catalogue integrity, report-centre and screen gates, query fallback, and dashboard KPI gating. The Phase 7 baseline remains **277 tests / 1157 assertions**.
+The suite contains **362 automated tests** (356 feature, 6 unit). Recent targeted verification: Catalog **26 tests / 140 assertions**, notifications **29 tests**, and the mobile stock-count API **6 tests / 45 assertions**. The last complete baseline before the notification and mobile additions was **347 tests / 1637 assertions**. A full run takes roughly 8 to 15 minutes; see the [Testing and Quality Guide](docs/21-testing-and-quality-guide.md) for the coverage map, conventions, and release checks.
 
 ## Documentation
 
@@ -103,3 +119,13 @@ Phase 8 verification: the full suite passes **300 tests / 1421 assertions** (evi
 - [Roadmap](docs/10-roadmap.md)
 - [Permission matrix](docs/11-permission-matrix.md)
 - [UI navigation and screens](docs/12-ui-navigation-and-screens.md)
+- [Phase 1 foundation design](docs/13-phase1-foundation-design.md)
+- [System test cases and flow](docs/14-system-test-cases-and-flow.md)
+- [Mobile stock count app](docs/15-mobile-stock-count.md)
+- [User guide](docs/16-user-guide.md)
+- [Administration guide](docs/17-administration-guide.md)
+- [Data import reference](docs/18-data-import-reference.md)
+- [API reference](docs/19-api-reference.md)
+- [Operations runbook](docs/20-operations-runbook.md)
+- [Testing and quality guide](docs/21-testing-and-quality-guide.md)
+- [Glossary](docs/22-glossary.md)

@@ -12,9 +12,9 @@ use App\Domain\Stocktaking\Services\StockCountService;
 use App\Domain\Stocktaking\Services\StockReconciliationService;
 use App\Domain\Workflow\Contracts\ApprovalEngine;
 use App\DTOs\Stocktaking\StockCountEntryData;
+use App\Enums\AdjustmentStatus;
 use App\Enums\ApprovalActionType;
 use App\Enums\CountStatus;
-use App\Enums\AdjustmentStatus;
 use App\Exports\Stocktaking\StockCountTemplateExport;
 use App\Imports\Stocktaking\StockCountImport;
 use App\Livewire\Concerns\HandlesDomainActions;
@@ -41,6 +41,7 @@ class Show extends Component
     public string $linePerPage = '10';
 
     public string $varianceSearch = '';
+
     public string $variancePerPage = '10';
 
     public bool $showCountModal = false;

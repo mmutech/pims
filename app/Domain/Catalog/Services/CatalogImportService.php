@@ -220,7 +220,6 @@ final class CatalogImportService
             'name' => $this->textOrFallback($row->get('name'), $existing?->name, ''),
             'parent_id' => null,
             'gl_code' => $this->textOrFallback($row->get('gl_code'), $existing?->gl_code, null),
-            'item_class' => $this->textOrFallback($row->get('item_class'), $existing?->item_class, null),
             'description' => $this->textOrFallback($row->get('description'), $existing?->description, null),
             'track_batches' => $this->booleanCell($row->get('track_batches'), $existing?->track_batches ?? false),
             'track_serials' => $this->booleanCell($row->get('track_serials'), $existing?->track_serials ?? false),
@@ -240,6 +239,7 @@ final class CatalogImportService
         return [
             'code' => $this->codeCell($row->get('code')),
             'name' => $this->textOrFallback($row->get('name'), $existing?->name, ''),
+            'item_class' => $this->textOrFallback($row->get('item_class'), $existing?->item_class, null),
             'category_id' => $this->resolveReferenceOrExisting($row->get('category_code'), $categories, 'category code', $line, $existing?->category_id),
             'base_unit_of_measure_id' => $this->resolveReferenceOrExisting($row->get('base_unit_code'), $units, 'base unit code', $line, $existing?->base_unit_of_measure_id),
             'tracking_type' => $this->enumValue($row->get('tracking_type'), ItemTrackingType::class, 'tracking type', $existing?->tracking_type->value ?? ItemTrackingType::None->value),

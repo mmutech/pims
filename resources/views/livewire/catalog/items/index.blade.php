@@ -67,7 +67,7 @@
                         <flux:table.cell>
                             <div>{{ $item->category?->name }}</div>
                             <div class="text-xs text-zinc-500 dark:text-zinc-400">
-                                GL {{ $item->category?->gl_code ?? '—' }} · {{ $item->category?->item_class ?? '—' }}
+                                GL {{ $item->category?->gl_code ?? '—' }} · {{ $item->item_class ?? '—' }}
                             </div>
                         </flux:table.cell>
                         <flux:table.cell>{{ $item->baseUnit?->symbol }} <span class="text-xs text-zinc-500 dark:text-zinc-400">({{ $item->baseUnit?->code }})</span></flux:table.cell>
@@ -220,6 +220,8 @@
 
                 <!-- <flux:input wire:model="form.code" label="Code" placeholder="Auto-generated: NIV-0001 onward" :disabled="$editingId !== null" :required="$editingId !== null" /> -->
                 <flux:input wire:model="form.name" label="Name" placeholder="e.g. 11kV Drop-out Fuse" required />
+
+                <flux:input wire:model="form.item_class" label="Item class" placeholder="e.g. STOCK, CAPITAL" />
 
                 <flux:input wire:model="form.brand" label="Brand" />
                 <flux:input wire:model="form.model" label="Model" />

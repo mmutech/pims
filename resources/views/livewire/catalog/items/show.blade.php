@@ -30,7 +30,7 @@
                 </div>
                 <div>
                     <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Item class</dt>
-                    <dd class="mt-1 text-sm text-zinc-800 dark:text-zinc-100">{{ $item->category?->item_class ?? '—' }}</dd>
+                    <dd class="mt-1 text-sm text-zinc-800 dark:text-zinc-100">{{ $item->item_class ?? '—' }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Base unit</dt>

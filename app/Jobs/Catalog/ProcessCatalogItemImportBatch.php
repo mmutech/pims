@@ -9,6 +9,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use JsonException;
@@ -75,7 +76,7 @@ class ProcessCatalogItemImportBatch implements ShouldQueue
             throw new RuntimeException('A queued batch of item rows is invalid.');
         }
 
-        $rows = collect($data)->map(function (mixed $row): \Illuminate\Support\Collection {
+        $rows = collect($data)->map(function (mixed $row): Collection {
             if (! is_array($row)) {
                 throw new RuntimeException('A row in the queued item batch is invalid.');
             }

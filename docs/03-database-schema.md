@@ -195,7 +195,6 @@ Canonical location dimension used by every movement: `id`, `warehouse_id`, `ware
 | code | varchar(30) | no | UQ | |
 | name | varchar(150) | no | IDX | |
 | gl_code | varchar(50) | yes | UQ | Auto-generated sequentially from `2400001` when omitted; inherited by linked items |
-| item_class | varchar(50) | yes | | Classification inherited by linked items |
 | description | text | yes | | |
 | track_batches | boolean | no | default false | Default for items |
 | track_serials | boolean | no | default false | |
@@ -221,9 +220,10 @@ Canonical location dimension used by every movement: `id`, `warehouse_id`, `ware
 | Column | Type | Null | Key / default | Notes |
 |--------|------|------|---------------|-------|
 | id | bigint | no | PK | |
-| category_id | bigint | no | FK RESTRICT, IDX | Item inherits category GL code and item class |
+| category_id | bigint | no | FK RESTRICT, IDX | Item inherits the category GL code |
 | code | varchar(40) | no | UQ | Immutable; generated as `NIV-0001` upward when omitted |
 | name | varchar(200) | no | IDX | |
+| item_class | varchar(50) | yes | | Item classification used in stock reporting |
 | description | text | yes | | |
 | brand | varchar(100) | yes | IDX | |
 | model | varchar(100) | yes | | |

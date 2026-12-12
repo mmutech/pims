@@ -1,11 +1,11 @@
 <?php
 
+use App\Domain\Stocktaking\Models\StockCount;
 use App\Domain\Stocktaking\Services\StockAdjustmentService;
 use App\Domain\Stocktaking\Services\StockCountService;
 use App\Domain\Stocktaking\Services\StockReconciliationService;
 use App\Domain\Workflow\Models\ApprovalFlow;
 use App\Enums\ApprovalAssigneeType;
-use App\Domain\Stocktaking\Models\StockCount;
 use App\Models\User;
 use Database\Seeders\ApprovalFlowSeeder;
 use Database\Seeders\PermissionSeeder;

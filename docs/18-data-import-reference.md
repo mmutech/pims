@@ -37,7 +37,8 @@ and the stored code are uppercased. Codes are stored uppercase.
 | Column | Required | Format | Notes |
 |--------|----------|--------|-------|
 | code | Yes | Text, max 30 | Unique category code. Immutable once created. |
-| name | Yes | Text, max 200 | Category name. |
+| name | Yes | Text, max 150 | Category name. |
+| gl_code | No | Text, max 50 | Unique GL code. Auto-generated sequentially from `2400001` when blank. |
 | parent_code | No | Text | Code of the parent category. Blank means top level. |
 | description | No | Text | Free text. |
 | track_batches | No | Boolean | `1`/`0`, `yes`/`no`, `true`/`false`. Default on create: no. |
@@ -49,10 +50,11 @@ and the stored code are uppercased. Codes are stored uppercase.
 
 - Unknown codes are created as new categories.
 - Existing codes are updated. Blank cells keep the current values.
-- A blank `parent_code` on update keeps the current parent.
-- To move a category to the top level, set `parent_code` to a value that
-  resolves to no parent. The importer keeps the existing parent when the cell
-  is blank, so a deliberate move to the top level must be made in the UI.
+- A blank `gl_code` on create is generated from the next value after
+  `2400001`. A supplied GL code must be unique; blank on update keeps the
+  current GL code.
+- A blank `parent_code` on update keeps the existing parent. There is no
+  import value that means "move to top level", so make that change in the UI.
 - Parents are resolved in rounds, so a child row may appear above its parent
   within the same file. A parent that never becomes available is reported as
   `Row N: parent category 'X' was not found or forms a cycle.`
@@ -62,11 +64,11 @@ and the stored code are uppercased. Codes are stored uppercase.
 
 ### 2.3 Example
 
-| code | name | parent_code | description | track_batches | track_serials | requires_quality_inspection | is_active |
-|------|------|-------------|-------------|---------------|---------------|-----------------------------|-----------|
-| CAT-CABLES | Cables & Conductors | | Low and medium voltage cables | 0 | 0 | 1 | 1 |
-| CAT-CABLES-LV | LV Cables | CAT-CABLES | Below 1 kV | 0 | 0 | 1 | 1 |
-| CAT-CABLES-MV | MV Cables | CAT-CABLES | 1 kV to 33 kV | 1 | 0 | 1 | 1 |
+| code | name | gl_code | parent_code | description | track_batches | track_serials | requires_quality_inspection | is_active |
+|------|------|---------|-------------|-------------|---------------|---------------|-----------------------------|-----------|
+| CAT-CABLES | Cables & Conductors | 2400001 | | Low and medium voltage cables | 0 | 0 | 1 | 1 |
+| CAT-CABLES-LV | LV Cables | 2400002 | CAT-CABLES | Below 1 kV | 0 | 0 | 1 | 1 |
+| CAT-CABLES-MV | MV Cables | 2400003 | CAT-CABLES | 1 kV to 33 kV | 1 | 0 | 1 | 1 |
 
 ## 3. Item import
 
@@ -76,9 +78,10 @@ and the stored code are uppercased. Codes are stored uppercase.
 
 | Column | Required | Format | Notes |
 |--------|----------|--------|-------|
-| code | No | Text, max 50 | Unique item code. Immutable once created. Leave blank on new rows to generate the next `NIV-` code. |
+| code | No | Text, max 40 | Unique item code. Immutable once created. Leave blank on new rows to generate the next `NIV-` code. |
 | name | Yes | Text, max 200 | Item name. |
 | category_code | Conditional | Text | Must match an existing, non-deleted category code. Required when creating. Blank on update keeps the current category. |
+| item_class | No | Text, max 50 | Free-text classification such as `STOCK`, `CAPITAL`, or `CONSUMABLE`. Blank on update keeps the current class. |
 | base_unit_code | Conditional | Text | Must match an existing, non-deleted unit code. Required when creating. Blank on update keeps the current unit. |
 | tracking_type | No | Enum | `none`, `batch`, `serial`, `batch_serial`. Default on create: `none`. |
 | description | No | Text | Free text. |
@@ -116,10 +119,10 @@ and the stored code are uppercased. Codes are stored uppercase.
 
 ### 3.3 Example
 
-| code | name | category_code | base_unit_code | tracking_type | minimum_stock | maximum_stock | reorder_level | reorder_quantity | standard_cost | valuation_method | requires_quality_inspection | shelf_life_days | is_active |
-|------|------|---------------|----------------|---------------|---------------|---------------|---------------|------------------|---------------|------------------|-----------------------------|-----------------|-----------|
-| NIV-0001 | 11kV Drop-out Fuse | CAT-CABLES-LV | EA | none | 10.0000 | 200.0000 | 25.0000 | 50.0000 | 12500.0000 | weighted_average | 1 | | 1 |
-| NIV-0002 | 11kV Cable 95mm² | CAT-CABLES-MV | M | batch | 100.0000 | | 200.0000 | 500.0000 | 8500.0000 | weighted_average | 1 | 3650 | 1 |
+| code | name | category_code | item_class | base_unit_code | tracking_type | minimum_stock | maximum_stock | reorder_level | reorder_quantity | standard_cost | valuation_method | requires_quality_inspection | shelf_life_days | is_active |
+|------|------|---------------|------------|----------------|---------------|---------------|---------------|---------------|------------------|---------------|------------------|-----------------------------|-----------------|-----------|
+| NIV-0001 | 11kV Drop-out Fuse | CAT-CABLES-LV | STOCK | EA | none | 10.0000 | 200.0000 | 25.0000 | 50.0000 | 12500.0000 | weighted_average | 1 | | 1 |
+| NIV-0002 | 11kV Cable 95mm² | CAT-CABLES-MV | STOCK | M | batch | 100.0000 | | 200.0000 | 500.0000 | 8500.0000 | weighted_average | 1 | 3650 | 1 |
 
 ### 3.4 Value formats
 
@@ -164,8 +167,9 @@ count scope.
   identical.
 - If no valid quantities are found, the import reports that the file contained
   no counted quantities.
-- The count must be in counting or recount state. A completed or cancelled
-  count rejects the import through the normal count rules.
+- The count must be in `counting`, `recount`, or `variance_review` state. A
+  completed or cancelled count rejects the import through the normal count
+  rules.
 
 ### 4.3 Download and upload flow
 
@@ -203,7 +207,7 @@ zero. A failed row does not roll back the rows that succeeded.
 
 | Message | Cause | Fix |
 |---------|-------|-----|
-| `The code column is required.` | Blank code cell. | Fill the code. |
+| `The code column is required.` | Blank code cell in the category import. | Fill the code. |
 | `The name column is required.` | Blank name on a new or updated record where no current name exists, or blank in the row. | Fill the name. |
 | `The category code 'X' does not exist.` | Unknown or deleted category. | Create the category first, or correct the code. |
 | `The base unit code 'X' does not exist.` | Unknown or deleted unit. | Create the unit first, or correct the code. |

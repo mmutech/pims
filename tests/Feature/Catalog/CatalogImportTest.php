@@ -1,17 +1,17 @@
 <?php
 
+use App\Domain\Catalog\Models\CatalogItemImport;
 use App\Domain\Catalog\Models\Item;
 use App\Domain\Catalog\Models\ItemCategory;
-use App\Domain\Catalog\Models\CatalogItemImport;
 use App\Domain\Catalog\Models\UnitOfMeasure;
-use App\Domain\Catalog\Services\CatalogService;
 use App\Domain\Catalog\Services\CatalogImportService;
+use App\Domain\Catalog\Services\CatalogService;
 use App\DTOs\Catalog\CategoryData;
+use App\Jobs\Catalog\PrepareCatalogItemImport;
+use App\Jobs\Catalog\ProcessCatalogItemImportBatch;
 use App\Livewire\Catalog\Categories\Index as CategoriesIndex;
 use App\Livewire\Catalog\Items\Index as ItemsIndex;
 use App\Models\User;
-use App\Jobs\Catalog\PrepareCatalogItemImport;
-use App\Jobs\Catalog\ProcessCatalogItemImportBatch;
 use App\Support\Permissions;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -30,7 +30,7 @@ it('imports categories, resolves parent codes in the file, and skips duplicates'
 
     $result = app(CatalogImportService::class)->importCategories(collect([
         ['code' => 'child-1', 'name' => 'Child One', 'parent_code' => 'parent-existing'],
-        ['code' => 'parent-new', 'name' => 'Parent New', 'gl_code' => 'GL-4000', 'item_class' => 'STOCK'],
+        ['code' => 'parent-new', 'name' => 'Parent New', 'gl_code' => 'GL-4000'],
         ['code' => 'child-2', 'name' => 'Child Two', 'parent_code' => 'parent-new'],
         ['code' => 'CHILD-1', 'name' => 'Duplicate child'],
         ['code' => 'bad-parent', 'name' => 'Bad parent', 'parent_code' => 'missing'],
@@ -44,8 +44,7 @@ it('imports categories, resolves parent codes in the file, and skips duplicates'
         ->and(ItemCategory::where('code', 'CHILD-1')->value('parent_id'))->toBe($existingParent->id)
         ->and(ItemCategory::where('code', 'CHILD-2')->value('parent_id'))
         ->toBe(ItemCategory::where('code', 'PARENT-NEW')->value('id'))
-        ->and(ItemCategory::where('code', 'PARENT-NEW')->value('gl_code'))->toBe('GL-4000')
-        ->and(ItemCategory::where('code', 'PARENT-NEW')->value('item_class'))->toBe('STOCK');
+        ->and(ItemCategory::where('code', 'PARENT-NEW')->value('gl_code'))->toBe('GL-4000');
 });
 
 it('updates existing categories by code and keeps blank cells unchanged', function () {
@@ -53,7 +52,6 @@ it('updates existing categories by code and keeps blank cells unchanged', functi
         'code' => 'CAT-EXISTING',
         'name' => 'Old Name',
         'gl_code' => 'GL-100',
-        'item_class' => 'STOCK',
         'description' => 'Old description',
         'track_batches' => true,
         'requires_quality_inspection' => true,
@@ -71,13 +69,12 @@ it('updates existing categories by code and keeps blank cells unchanged', functi
         ->and($result->failed())->toBe(0)
         ->and($existing->name)->toBe('New Name')
         ->and($existing->gl_code)->toBe('GL-100')
-        ->and($existing->item_class)->toBe('STOCK')
         ->and($existing->description)->toBe('Old description')
         ->and($existing->track_batches)->toBeTrue()
         ->and($existing->requires_quality_inspection)->toBeTrue();
 });
 
-it('edits category GL code and item class and exposes them through its items', function () {
+it('edits a category GL code', function () {
     $category = ItemCategory::factory()->create();
     $unit = UnitOfMeasure::factory()->create();
     $item = Item::factory()->forCategory($category)->create([
@@ -89,12 +86,28 @@ it('edits category GL code and item class and exposes them through its items', f
     Livewire::test(CategoriesIndex::class)
         ->call('openEdit', $category->id)
         ->set('form.gl_code', 'GL-4100')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($item->refresh()->category->gl_code)->toBe('GL-4100');
+});
+
+it('edits an item class on the item form', function () {
+    $category = ItemCategory::factory()->create();
+    $unit = UnitOfMeasure::factory()->create();
+    $item = Item::factory()->forCategory($category)->create([
+        'base_unit_of_measure_id' => $unit->id,
+    ]);
+
+    $this->actingAs(User::factory()->superAdmin()->create());
+
+    Livewire::test(ItemsIndex::class)
+        ->call('openEdit', $item->id)
         ->set('form.item_class', 'CAPITAL')
         ->call('save')
         ->assertHasNoErrors();
 
-    expect($item->refresh()->category->gl_code)->toBe('GL-4100')
-        ->and($item->category->item_class)->toBe('CAPITAL');
+    expect($item->refresh()->item_class)->toBe('CAPITAL');
 });
 
 it('generates unique sequential GL codes while preserving supplied codes', function () {
@@ -142,6 +155,7 @@ it('imports items with fixed-precision values and reports invalid rows', functio
             'code' => 'itm-1',
             'name' => 'Insulator',
             'category_code' => 'cat-elec',
+            'item_class' => 'STOCK',
             'base_unit_code' => 'ea',
             'tracking_type' => 'Batch',
             'minimum_stock' => '10.5',
@@ -181,6 +195,7 @@ it('imports items with fixed-precision values and reports invalid rows', functio
         ->and($result->failed())->toBe(2)
         ->and($item->category_id)->toBe($category->id)
         ->and($item->base_unit_of_measure_id)->toBe($unit->id)
+        ->and($item->item_class)->toBe('STOCK')
         ->and($item->tracking_type->value)->toBe('batch')
         ->and($item->minimum_stock)->toBe('10.5000')
         ->and($item->standard_cost)->toBe('12.3456')
@@ -230,6 +245,7 @@ it('updates existing items by code and preserves specifications, units and blank
     $item = Item::factory()->forCategory($category)->create([
         'code' => 'ITM-EXIST',
         'name' => 'Old name',
+        'item_class' => 'OLD-CLASS',
         'base_unit_of_measure_id' => $unit->id,
         'minimum_stock' => '5.0000',
         'standard_cost' => '10.0000',
@@ -252,6 +268,7 @@ it('updates existing items by code and preserves specifications, units and blank
             'code' => 'itm-exist',
             'name' => 'New name',
             'category_code' => 'cat-tools',
+            'item_class' => 'CONSUMABLE',
         ],
     ])->map(fn (array $row) => collect($row)));
 
@@ -262,6 +279,7 @@ it('updates existing items by code and preserves specifications, units and blank
         ->and($result->skipped)->toBe(0)
         ->and($result->failed())->toBe(0)
         ->and($item->name)->toBe('New name')
+        ->and($item->item_class)->toBe('CONSUMABLE')
         ->and($item->category_id)->toBe($newCategory->id)
         ->and($item->base_unit_of_measure_id)->toBe($unit->id)
         ->and($item->minimum_stock)->toBe('5.0000')

@@ -383,6 +383,10 @@ class CatalogService
 
     private function validateItem(ItemData $data): void
     {
+        if ($data->itemClass !== null && mb_strlen($data->itemClass) > 50) {
+            throw new DomainException('Item class cannot exceed 50 characters.');
+        }
+
         if (! Decimal::isPositive($data->standardCost, Decimal::QUANTITY_SCALE) && ! Decimal::isZero($data->standardCost, Decimal::QUANTITY_SCALE)) {
             throw new DomainException('Standard cost cannot be negative.');
         }

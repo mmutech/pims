@@ -192,8 +192,9 @@ officers; the exact permissions are listed in the permission matrix.
 
 - Categories may be nested up to five levels. A category cannot be its own
   parent or be moved under one of its descendants.
-- Fields: code, name, parent category, description, batch tracking, serial
-  tracking, quality-inspection requirement, active flag.
+- Fields: code, name, GL code (auto-generated when blank), parent category,
+  description, batch tracking, serial tracking, quality-inspection requirement,
+  active flag.
 - Category settings influence new items, inspections, and stock handling.
 - A category with active items cannot be deactivated; a category with
   subcategories or items cannot be deleted.
@@ -209,7 +210,7 @@ The item list supports search, category filter, and tracking-type filter.
 Creating an item:
 
 1. Select **New item**.
-2. Enter a unique item code or leave it blank to generate the next `NIV-` code, then enter the item name.
+2. Enter a unique item code or leave it blank to generate the next `NIV-` code, then enter the item name and an optional item class (for example `STOCK` or `CAPITAL`).
 3. Choose the category and base unit of measure.
 4. Choose the tracking type: none, batch, serial, or batch and serial.
 5. Optionally add description, brand, model, manufacturer part number, minimum

@@ -21,6 +21,7 @@ class Item extends Model
         'category_id',
         'code',
         'name',
+        'item_class',
         'description',
         'brand',
         'model',

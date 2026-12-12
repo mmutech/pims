@@ -17,7 +17,7 @@ the web application.
 | Local example | `http://127.0.0.1:8000/api/v1` |
 | Content type | `application/json` |
 | Authentication | `Authorization: Bearer <token>` |
-| Date format | ISO 8601, for example `2026-12-11T09:30:00+01:00` |
+| Date format | ISO 8601, for example `2026-12-11T09:30:00+00:00` |
 | Quantities | Decimal strings, up to four decimal places |
 | Pagination | Laravel `data` + `meta` envelope |
 | Rate limit | Login: 10 requests per minute per client. Authenticated endpoints use the default API limiter. |
@@ -190,9 +190,11 @@ Response envelope:
 | `completed` | Count and reconciliation finished. |
 | `cancelled` | Count abandoned. |
 
-Only `draft` counts can be started. Only `counting` and `recount` counts accept
-entries. The API returns the current state on every call, so the app should
-refresh after an action rather than assume the transition.
+Only `draft` counts can be started. Counts in `counting`, `recount`, or
+`variance_review` accept entries; saving a count moves it to
+`variance_review`, where further entries are still allowed. The API returns the
+current state on every call, so the app should refresh after an action rather
+than assume the transition.
 
 ## 6. Endpoints
 
@@ -230,7 +232,7 @@ Success `200`:
       "status": "counting",
       "item_count": 48,
       "counted_item_count": 11,
-      "started_at": "2026-12-10T08:15:00+01:00",
+      "started_at": "2026-12-10T08:15:00+00:00",
       "can_start": false,
       "can_count": true
     }
@@ -292,7 +294,7 @@ Success `200`:
   "status": "counting",
   "item_count": 48,
   "counted_item_count": 11,
-  "started_at": "2026-12-10T08:15:00+01:00",
+  "started_at": "2026-12-10T08:15:00+00:00",
   "can_start": false,
   "can_count": true,
   "items": [
@@ -438,7 +440,7 @@ curl -X POST "http://127.0.0.1:8000/api/v1/stock-counts/12/entries?items_search=
   "status": "counting",
   "item_count": 48,
   "counted_item_count": 11,
-  "started_at": "2026-12-10T08:15:00+01:00",
+  "started_at": "2026-12-10T08:15:00+00:00",
   "can_start": false,
   "can_count": true
 }
@@ -538,7 +540,8 @@ The following are intentionally out of scope for the current API:
 - OpenAPI/Swagger generation.
 
 Adding endpoints means adding a route, a controller, a policy check, and tests
-in `tests/Feature/Api`. Keep the same version and conventions described here.
+in `tests/Feature/Stocktaking` (the mobile API test currently lives there).
+Keep the same version and conventions described here.
 
 ## 11. Related documents
 

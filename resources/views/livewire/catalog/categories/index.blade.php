@@ -28,7 +28,6 @@
                 <flux:table.column>Code</flux:table.column>
                 <flux:table.column>Category</flux:table.column>
                 <flux:table.column>GL code</flux:table.column>
-                <flux:table.column>Item class</flux:table.column>
                 <flux:table.column>Parent</flux:table.column>
                 <flux:table.column>Items</flux:table.column>
                 <flux:table.column>Tracking</flux:table.column>
@@ -46,7 +45,6 @@
                             @endif
                         </flux:table.cell>
                         <flux:table.cell>{{ $category->gl_code ?? '—' }}</flux:table.cell>
-                        <flux:table.cell>{{ $category->item_class ?? '—' }}</flux:table.cell>
                         <flux:table.cell>{{ $category->parent?->name ?? '—' }}</flux:table.cell>
                         <flux:table.cell>
                             <div>{{ $category->items_count }}</div>
@@ -83,7 +81,7 @@
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="9" class="py-10 text-center text-zinc-500 dark:text-zinc-400">
+                        <flux:table.cell colspan="8" class="py-10 text-center text-zinc-500 dark:text-zinc-400">
                             No categories match your search.
                         </flux:table.cell>
                     </flux:table.row>
@@ -109,7 +107,6 @@
             <div class="grid gap-4 sm:grid-cols-2">
                 <flux:input wire:model="form.code" label="Code" placeholder="e.g. CAT-CABLE" :disabled="$editingId !== null" required />
                 <!-- <flux:input wire:model="form.gl_code" label="GL code" placeholder="Auto-generated from 2400001 when blank" /> -->
-                <flux:input wire:model="form.item_class" label="Item class" />
             </div>
                        
             <flux:input wire:model="form.name" label="Name" placeholder="e.g. Cables & Conductors" required />

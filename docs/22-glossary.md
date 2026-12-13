@@ -142,7 +142,8 @@
 
 | Term | Definition |
 |------|------------|
-| **Mobile stock count app** | Expo SDK 58 / React Native app in `mobile/` for signing in, opening assigned counts, starting a count, and entering physical quantities. |
+| **Mobile companion app** | Expo SDK 58 / React Native app in `mobile/` for signing in, counting stock, and running material requisitions, stock issues, stock transfers, and material returns. |
+| **Documents workspace** | The mobile **Documents** tab that groups the four distribution modules with search, status filters, and permission-aware lifecycle actions. |
 | **Bearer token** | Sanctum personal access token issued at mobile login, stored in the device secure store, and sent as `Authorization: Bearer ...`. |
 | **Online-only** | The mobile client requires a reachable API; it does not queue counts offline. |
 | **Blind-count masking** | API and UI behaviour that withholds expected quantities from counters on blind counts. |

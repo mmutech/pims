@@ -224,7 +224,7 @@
 - Currency table and exchange-rate normalization (if multi-currency procurement is required).
 - Barcode/QR label printing.
 - Email/SMS notification templates.
-- Mobile stock-count app and API (implemented in `mobile/` and `/api/v1`; see `15-mobile-stock-count.md`).
+- Mobile companion app and API for stock counts and distribution documents (implemented in `mobile/` and `/api/v1`; see `15-mobile-stock-count.md`).
 - Finance integration outbox relay and ERP mappings.
 
 ## Risks and mitigations

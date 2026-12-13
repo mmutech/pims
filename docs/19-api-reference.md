@@ -1,11 +1,11 @@
 # 19 - API Reference
 
-The application exposes a small JSON API used by the React Native stock-count
-app. It is a versioned REST API under `/api/v1`, authenticated with Laravel
-Sanctum bearer tokens, and protected by the same permissions and policies as
-the web application.
+The application exposes a small JSON API used by the React Native companion
+app for stock counts and distribution documents. It is a versioned REST API
+under `/api/v1`, authenticated with Laravel Sanctum bearer tokens, and protected
+by the same permissions and policies as the web application.
 
-- For the mobile app itself, see [15 - Mobile Stock Count App](15-mobile-stock-count.md).
+- For the mobile app itself, see [15 - Mobile Companion App](15-mobile-stock-count.md).
 - For the API tests, see [21 - Testing and Quality Guide](21-testing-and-quality-guide.md).
 - For hosting and TLS, see [20 - Operations Runbook](20-operations-runbook.md).
 
@@ -426,6 +426,127 @@ curl -X POST "http://127.0.0.1:8000/api/v1/stock-counts/12/entries?items_search=
   -d '{"entries":[{"stock_count_item_id":701,"counted_quantity":"118","notes":"Two damaged units"}]}'
 ```
 
+### 6.5 Catalog and distribution endpoints
+
+These endpoints power the mobile documents workspace. Every list supports
+`search` and `status`, paginates at 30 records per page, and adds a
+`can_create` flag to the standard `data`/`meta` envelope. Detail responses add
+permission flags such as `can_submit`, `can_reserve`, `can_post`, `can_dispatch`,
+`can_receive`, `can_assess`, or `can_cancel`, so the app only offers actions the
+user may actually take. Lifecycle actions return the refreshed detail document.
+
+**Approvals**
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/approvals` | Paginated pending approvals assigned or delegated to the authenticated user; accepts `page` and `search`. |
+| `GET` | `/api/v1/approvals/{approval}` | Approval summary, routing stages, assignees, and decision history. |
+| `POST` | `/api/v1/approvals/{approval}/act` | Records an `approve`, `reject`, or `return` decision. |
+
+Decision payload: `action` is required; `comment` is optional for approval and
+required for rejection or return. The API applies the same approval permissions,
+delegation rules, and workflow transitions as the web workspace.
+
+`GET /api/v1/catalog/items?search={term}&limit=25` returns active catalog items
+for line entry:
+
+```json
+{ "data": [ { "id": 12, "code": "ITM-012", "name": "Safety gloves",
+  "unit_of_measure_id": 3, "unit": "PAIR", "tracking_type": null } ] }
+```
+
+**Material requisitions**
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/material-requisitions` | Paginated requisitions; filters `status` and `search`. |
+| `GET` | `/api/v1/material-requisitions/options` | Departments, warehouses, cost centres, projects, and priorities. |
+| `POST` | `/api/v1/material-requisitions` | Creates a draft through `MaterialRequisitionService::create()`. |
+| `GET` | `/api/v1/material-requisitions/{requisition}` | Detail, items, related issues, and `can_create_issue`. |
+| `PUT` | `/api/v1/material-requisitions/{requisition}` | Replaces a draft's header and lines. |
+| `POST` | `/api/v1/material-requisitions/{requisition}/submit` | Submits for approval. |
+| `POST` | `/api/v1/material-requisitions/{requisition}/reserve` | Reserves stock for an approved requisition. |
+| `POST` | `/api/v1/material-requisitions/{requisition}/cancel` | Cancels with a required `reason`. |
+
+Create payload: `requesting_department_id`, `destination_warehouse_id`,
+`purpose`, `priority` (`low`, `normal`, `high`, `urgent`), optional `required_by`,
+`cost_center_id`, `project_id`, and `items[]` with `item_id`,
+`unit_of_measure_id`, `requested_quantity`, optional `notes`.
+
+**Stock issues**
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/stock-issues` | Paginated issues; filters `status` and `search`. |
+| `GET` | `/api/v1/stock-issues/create-options` | Approved requisitions with open reservations and outstanding lines. |
+| `POST` | `/api/v1/stock-issues` | Creates a draft issue from a requisition reservation. |
+| `GET` | `/api/v1/stock-issues/{issue}` | Detail, items, acknowledgement, and action flags. |
+| `GET` | `/api/v1/stock-issues/{issue}/return-lines` | Returnable lines and batch options for a posted issue. |
+| `POST` | `/api/v1/stock-issues/{issue}/post` | Posts the issue and moves stock. |
+| `POST` | `/api/v1/stock-issues/{issue}/reverse` | Reverses a posted issue with a required `reason`. |
+| `POST` | `/api/v1/stock-issues/{issue}/cancel` | Cancels a draft or postable issue with a required `reason`. |
+| `POST` | `/api/v1/stock-issues/{issue}/acknowledge` | Records recipient acknowledgement with an optional `comment`. |
+
+Create payload: `material_requisition_id`, optional `issue_date`, and `items[]`
+with `material_requisition_item_id`, `stock_reservation_item_id`, and
+`quantity`. The issue warehouse is always the requisition destination
+warehouse; the server derives it.
+
+**Stock transfers**
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/stock-transfers` | Paginated transfers; filters `status` and `search`. |
+| `GET` | `/api/v1/stock-transfers/options` | Source and destination warehouse options. |
+| `POST` | `/api/v1/stock-transfers` | Creates a draft transfer. |
+| `GET` | `/api/v1/stock-transfers/{transfer}` | Detail, items, dispatches, receipts, discrepancies, and action flags. |
+| `PUT` | `/api/v1/stock-transfers/{transfer}` | Replaces a draft transfer. |
+| `POST` | `/api/v1/stock-transfers/{transfer}/submit` | Submits for approval. |
+| `POST` | `/api/v1/stock-transfers/{transfer}/dispatch` | Dispatches approved quantities. |
+| `POST` | `/api/v1/stock-transfers/{transfer}/receive` | Receives a posted dispatch and records variances. |
+| `POST` | `/api/v1/stock-transfers/{transfer}/discrepancies/{discrepancy}/resolve` | Resolves a pending variance. |
+| `POST` | `/api/v1/stock-transfers/{transfer}/cancel` | Cancels with a required `reason`. |
+
+Dispatch payload: optional `vehicle_number`, `driver_name`, `dispatched_at`, and
+`lines[]` with `stock_transfer_item_id`, `quantity`, and `batch_id` when the item
+is batch-tracked. The detail response exposes `dispatch_lines` for eligible
+lines, including `remaining` and batch options.
+
+Receive payload: `dispatch_id`, optional `received_at` and `notes`, and `lines[]`
+with `dispatch_item_id`, `received_quantity`, `damaged_quantity`, and
+`missing_quantity`. Received, damaged, and missing quantities cannot exceed the
+quantity still outstanding on the dispatch line. The detail response exposes
+`receive_dispatches` with remaining quantities.
+
+Resolve payload: `resolution` (`pending`, `write_off`, `return_to_source`,
+`claim`, `replacement`) and optional `notes`; only pending discrepancies can be
+resolved. Resolving the final variance completes the transfer once every
+dispatched quantity is accounted for.
+
+**Material returns**
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/material-returns` | Paginated returns; filters `status` and `search`. |
+| `GET` | `/api/v1/material-returns/options` | Warehouses, return types, conditions, dispositions, and posted issues. |
+| `POST` | `/api/v1/material-returns` | Creates a draft return against a posted issue. |
+| `GET` | `/api/v1/material-returns/{return}` | Detail, items, assessments, and action flags. |
+| `PUT` | `/api/v1/material-returns/{return}` | Replaces a draft return. |
+| `POST` | `/api/v1/material-returns/{return}/assess` | Records inspection assessments. |
+| `POST` | `/api/v1/material-returns/{return}/post` | Posts accepted quantities back to stock or quarantine. |
+| `POST` | `/api/v1/material-returns/{return}/cancel` | Cancels with a required `reason`. |
+
+Create payload: `return_type` (`project` or `department`), `warehouse_id` (must
+match the original issue warehouse), `original_issue_id`, `reason`, and `items[]`
+with `item_id`, `unit_of_measure_id`, `returned_quantity`, `condition`, optional
+`batch_id`, `serial_number_id`, and `notes`.
+
+Assess payload: `items[]` with `material_return_item_id`, `condition`,
+`disposition`, `accepted_quantity`, `rejected_quantity`, and optional
+`findings`. Accepted plus rejected must equal the returned quantity on each line.
+Only good-condition stock may use `return_to_stock`; non-good conditions must use
+a quarantine, repair, disposal, or supplier disposition.
+
 ## 7. Response models
 
 ### 7.1 Count summary
@@ -512,7 +633,15 @@ Handling guidance:
 7. Repeat search and entry until the count is done; finish the workflow in the
    web application for variance review, adjustments, reconciliation, and
    completion.
-8. `DELETE /logout` and remove the token.
+8. Open the documents workspace for distribution:
+   - `POST /material-requisitions`, then `/submit` and `/reserve` when approved.
+   - `GET /stock-issues/create-options`, `POST /stock-issues`, then `/post`,
+     `/acknowledge`, or `/reverse`.
+   - `POST /stock-transfers`, then `/submit`, `/dispatch`, `/receive`, and
+     `/discrepancies/{id}/resolve`.
+   - `GET /stock-issues/{id}/return-lines`, `POST /material-returns`, then
+     `/assess` and `/post`.
+9. `DELETE /logout` and remove the token.
 
 ## 9. Security notes
 
@@ -532,20 +661,20 @@ Handling guidance:
 
 The following are intentionally out of scope for the current API:
 
-- endpoints for procurement, receiving, distribution, reports, users, or
-  catalog,
+- endpoints for procurement, receiving, reports, or user administration,
 - token refresh,
 - webhooks and event subscriptions,
 - bulk count upload over the API (use the web screen),
 - OpenAPI/Swagger generation.
 
 Adding endpoints means adding a route, a controller, a policy check, and tests
-in `tests/Feature/Stocktaking` (the mobile API test currently lives there).
+in `tests/Feature` (mobile stock-count tests live in `tests/Feature/Stocktaking`
+and mobile distribution tests in `tests/Feature/Distribution`).
 Keep the same version and conventions described here.
 
 ## 11. Related documents
 
-- [15 - Mobile Stock Count App](15-mobile-stock-count.md)
+- [15 - Mobile Companion App](15-mobile-stock-count.md)
 - [16 - User Guide](16-user-guide.md)
 - [17 - Administration Guide](17-administration-guide.md)
 - [21 - Testing and Quality Guide](21-testing-and-quality-guide.md)

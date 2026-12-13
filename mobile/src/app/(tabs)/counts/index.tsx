@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, LogOut, Search, Warehouse } from 'lucide-react-native';
+import { Check, Search, Warehouse } from 'lucide-react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { FilterButton, Message, StatusPill } from '../../../components/CountUi';
 import { getCounts } from '../../../api';
@@ -28,7 +28,7 @@ export default function CountsScreen() {
   const compact = width < 380;
   const horizontalPadding = width >= 900 ? 32 : width >= 600 ? 24 : compact ? 12 : 20;
   const isWide = width >= 700;
-  const { token, user, loading, message: sessionMessage, signOut } = useAuth();
+  const { token, loading, message: sessionMessage } = useAuth();
   const [counts, setCounts] = useState<CountSummary[]>([]);
   const [filter, setFilter] = useState<CountFilter>('all');
   const [search, setSearch] = useState('');
@@ -122,11 +122,6 @@ export default function CountsScreen() {
     }
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    router.replace('/login');
-  };
-
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -146,22 +141,12 @@ export default function CountsScreen() {
       >
         <View style={styles.listHeader}>
           <View>
-            <Text style={styles.eyebrow}>PIMS</Text>
-            <Text style={styles.greeting}>
-              Good day{user ? `, ${user.name.split(' ')[0]}` : ''}
-            </Text>
+            <Text style={styles.eyebrow}>INVENTORY</Text>
+            <Text style={styles.greeting}>Stock counts</Text>
             <Text style={styles.headerSubtitle}>
-              Let’s get your procurement and inventory in control.
+              Review assigned counts and record physical stock.
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-            onPress={() => void handleSignOut()}
-            style={styles.avatar}
-          >
-            <LogOut size={20} color={colors.red} strokeWidth={2.2} />
-          </Pressable>
         </View>
 
         <View style={styles.summaryCard}>
@@ -360,17 +345,9 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 16,
   },
-  eyebrow: { color: colors.navy, fontWeight: '800', fontSize: 11, letterSpacing: 1.5 },
+  eyebrow: { color: colors.navy, fontWeight: '800', fontSize: 10, letterSpacing: 1.5 },
   greeting: { color: colors.ink, fontSize: 26, fontWeight: '800', marginTop: 6 },
   headerSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },
-  avatar: {
-    width: 43,
-    height: 43,
-    borderRadius: 15,
-    backgroundColor: colors.navySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   avatarText: { color: colors.navy, fontSize: 17, fontWeight: '800' },
   summaryCard: {
     minHeight: 82,

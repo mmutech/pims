@@ -6,7 +6,7 @@ around the application, and completing the day-to-day tasks in each module.
 
 - For role and permission details, see [11 - Role and Permission Matrix](11-permission-matrix.md).
 - For screen-level design notes, see [12 - UI Navigation and Screens](12-ui-navigation-and-screens.md).
-- For the mobile count app, see [15 - Mobile Stock Count App](15-mobile-stock-count.md)
+- For the mobile companion app, see [15 - Mobile Companion App](15-mobile-stock-count.md)
   and the quick walkthrough in this guide.
 
 The application URL is provided by your administrator. The examples in this
@@ -696,10 +696,11 @@ Exports are limited to a configurable number of rows (50,000 by default). Data
 scope is applied to exports exactly as it is to the screen, so you cannot export
 warehouses or projects you cannot see.
 
-## 12. Mobile stock-count app
+## 12. Mobile companion app
 
-The Expo/React Native app is intended for counting physical items after a count
-has been scheduled in the web application.
+The Expo/React Native app is intended for physical inventory work on a phone or
+tablet: counting items after a count has been scheduled in the web application,
+and running distribution documents without a desktop.
 
 ### 12.1 Before you start
 
@@ -730,6 +731,36 @@ has been scheduled in the web application.
    drops, retry when the server is reachable.
 
 The app signs out by revoking its token. Tokens expire after 30 days.
+
+### 12.3 Documents workspace
+
+The **Documents** tab opens a hub for material requisitions, stock issues, stock
+transfers, and material returns. Each module has a searchable list with status
+filters, a create form where you are permitted to create, and a detail screen
+that only shows actions the server allows for your role and the document state.
+
+- **Material requisitions** — choose the department, destination warehouse,
+  purpose, priority, and optional required-by date, cost centre, and project.
+  Add catalog lines and quantities, save the draft, submit it for approval, and
+  reserve stock once approved. Reserved requisitions offer **Create stock
+  issue**.
+- **Stock issues** — pick a requisition with an open reservation, key the
+  quantity per reserved line, and post it. Posted issues can be acknowledged by
+  the recipient, reversed with a reason, or followed by a material return.
+- **Stock transfers** — choose the source and destination warehouses and add
+  lines. After approval, dispatch quantities (select a batch for batch-tracked
+  items), then receive the dispatch and record received, damaged, and missing
+  quantities. Pending variances are resolved with a write-off, return to source,
+  carrier claim, or replacement.
+- **Material returns** — select a posted stock issue, load its returnable
+  lines, and enter returned quantities, condition, and batch where required.
+  Inspectors then assess each line with a condition, disposition, accepted and
+  rejected quantities, and findings. Accepted quantities post back to stock or
+  quarantine according to the disposition.
+
+All transitions follow the same approval, reservation, posting, and permission
+rules as the web application. If an action is rejected, the server message is
+shown and your input is kept so you can correct it.
 
 ## 13. Administration and support
 
@@ -768,7 +799,7 @@ See [17 - Administration Guide](17-administration-guide.md) for procedures.
 - [11 - Role and Permission Matrix](11-permission-matrix.md)
 - [12 - UI Navigation and Screens](12-ui-navigation-and-screens.md)
 - [14 - System Test Cases and Flow](14-system-test-cases-and-flow.md)
-- [15 - Mobile Stock Count App](15-mobile-stock-count.md)
+- [15 - Mobile Companion App](15-mobile-stock-count.md)
 - [17 - Administration Guide](17-administration-guide.md)
 - [18 - Data Import Reference](18-data-import-reference.md)
 - [22 - Glossary](22-glossary.md)

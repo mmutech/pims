@@ -2,7 +2,7 @@
 
 > Audience: developers, reviewers, and release managers.
 > Related documents: [14 - System Test Cases and Flow](14-system-test-cases-and-flow.md)
-> for written acceptance cases, [15 - Mobile Stock Count App](15-mobile-stock-count.md)
+> for written acceptance cases, [15 - Mobile Companion App](15-mobile-stock-count.md)
 > for the mobile client, and [20 - Operations Runbook](20-operations-runbook.md)
 > for deployment verification.
 
@@ -87,10 +87,9 @@ vendor/bin/pest --stop-on-failure --profile
 
 Notes:
 
-- A full run takes roughly 8–15 minutes on the development machine because
-  each of the ~360 tests migrates and seeds MySQL. Recent full runs approached
-  the 10 minute mark; use a generous timeout or run domain by domain when
-  iterating.
+- A full run takes roughly 15-30 minutes on the development machine because
+  each of the ~365 tests migrates and seeds MySQL. Run domain by domain when
+  iterating, and use a generous timeout for the complete suite.
 - If PHP's memory limit is low, pass
   `php -d memory_limit=512M vendor/bin/pest`.
 - `php artisan test` is equivalent and accepts the same `--filter` option.
@@ -128,23 +127,26 @@ Current test counts by area:
 | Area | Tests | Primary coverage |
 |------|-------|------------------|
 | Administration | 22 | User lifecycle, role assignment, permission gates, settings, SMTP settings, document sequences |
+| Application smoke | 4 | Phase 1 index and detail screens, activity log, administration gating |
 | Auth | 20 | Sign-in, registration, email verification, password reset, confirmation, password update |
 | Catalog | 26 | Items, categories, units, NIV/GL code generation, specification and unit handling, spreadsheet import, upsert by code, form validation |
-| Distribution | 61 | Material requisitions, reservations and backorders, issues and acknowledgement, transfers and in-transit stock, returns and condition routing, policy scope |
+| Distribution | 64 | Material requisitions, reservations and backorders, issues and acknowledgement, transfers and in-transit stock, returns and condition routing, policy scope, mobile API |
 | Inventory | 18 | Reservation lifecycle, valuation, FIFO layers, ledger/balance reconciliation, mismatch detection |
 | Notifications | 29 | Bell counts, inbox read state, queued delivery, low-stock alerts, document lifecycle events, mail settings |
 | Organization | 4 | Organization scoping and access boundaries |
 | Procurement | 52 | Requisition approval, RFQs, quotations, weighted evaluation, purchase orders, amendments, numbering |
 | Receiving | 8 | Receipt advice, delivery verification, inspection gate, GRN posting idempotency, supplier returns |
-| Reporting | 22 | Report catalogue, services, filters and scope, CSV/Excel/PDF exports, snapshots, report screens, KPI gating |
+| Reporting | 24 | Report catalogue, services, filters and scope, CSV/Excel/PDF exports, snapshots, report screens, KPI gating |
 | Stocktaking | 45 | Full/cycle/blind counts, snapshots, recounts, variance review, adjustments, count import, policies, UI, mobile API |
 | Supplier | 11 | Supplier master data and validation |
 | Warehouse | 6 | Warehouse access levels and data scope |
 | Workflow | 32 | Approval flows, stages, conditions, delegation, escalation, UI, end-to-end approvals |
 | Unit | 6 | `Decimal` helpers and a framework smoke test |
+| Feature example | 1 | Framework HTTP smoke test |
 
 The counts above are a guide, not a contract; add tests with each change and
-update this table when a domain grows materially.
+update this table when a domain grows materially. They currently sum to **372
+tests (366 feature, 6 unit)**.
 
 ## 6. How tests are built
 
@@ -249,10 +251,14 @@ Notes:
 
 ## 9. Mobile app verification
 
-Automated coverage is on the API side:
-`tests/Feature/Stocktaking/MobileStockCountApiTest.php` (6 tests, 45
-assertions) covers sign-in, unauthorized access, the count list, starting a
-count, item listing/search, quantity entry, and blind-count masking.
+Automated coverage is on the API side. `tests/Feature/Stocktaking/MobileStockCountApiTest.php`
+(6 tests, 45 assertions) covers sign-in, unauthorized access, the count list,
+starting a count, item listing/search, quantity entry, and blind-count masking.
+`tests/Feature/Distribution/MobileDistributionApiTest.php` covers the
+distribution workspace end to end: requisition create/submit/reserve and
+permission flags, issue create/post/acknowledge and return lines, transfer
+create/submit/dispatch/receive with discrepancy resolution, and material return
+create/assess/post.
 
 Manual checks on a device or emulator (online only):
 
@@ -266,6 +272,12 @@ Manual checks on a device or emulator (online only):
 | Open an assigned count and start it | Status becomes counting; snapshot captured |
 | Search items and enter a quantity | Line saves; totals update |
 | Blind count | Expected quantity is not displayed or returned by the API |
+| Documents hub | Four modules listed with live open-document counts |
+| Create a requisition from the app | Draft saved; submit and reserve actions appear only when permitted |
+| Create an issue from a reserved requisition | Draft issue saved; posting moves stock and returns refreshed flags |
+| Dispatch and receive a transfer | Quantities validated against the remainder; damaged/missing create discrepancies |
+| Resolve a transfer discrepancy | Pending variance closes; transfer completes when all lines are accounted for |
+| Return material against a posted issue | Returnable lines load; assessment requires accepted + rejected = returned |
 | Background the app and return | Session persists until token expiry (30 days) |
 | Log out | Token revoked; login screen shown |
 
@@ -287,6 +299,8 @@ Automated tests do not replace a short end-to-end pass on staging:
       notification.
 - [ ] Confirm `/up`, queue processing, and scheduled jobs.
 - [ ] Complete one mobile count against staging.
+- [ ] Create, submit, and reserve a requisition from the mobile app.
+- [ ] Run one transfer through dispatch, receipt, and discrepancy resolution on the mobile app.
 
 ## 11. Suggested CI pipeline
 

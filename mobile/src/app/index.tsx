@@ -10,12 +10,12 @@ export default function IndexRoute() {
     return (
       <View style={styles.container}>
         <ActivityIndicator size="large" color={colors.navy} />
-        <Text style={styles.caption}>Loading stock counts…</Text>
+        <Text style={styles.caption}>Loading your workspace…</Text>
       </View>
     );
   }
 
-  return <Redirect href={token ? '/counts' : '/login'} />;
+  return <Redirect href={token ? '/(tabs)/index' : '/login'} />;
 }
 
 const styles = StyleSheet.create({

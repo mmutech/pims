@@ -16,7 +16,7 @@ Procurement and inventory management platform for an electricity distribution co
 | 8 | Reporting and exports: dashboard KPIs, report centre, Excel/CSV/PDF exports, scheduled snapshots | Implemented |
 | 9 | Production hardening and deployment | Planned |
 
-Notifications (in-app bell, inbox, low-stock and document-lifecycle alerts, encrypted SMTP settings), create-or-update spreadsheet imports for categories and items, item-level item class, and a React Native stock-count app are also implemented.
+Notifications (in-app bell, inbox, low-stock and document-lifecycle alerts, encrypted SMTP settings), create-or-update spreadsheet imports for categories and items, item-level item class, and a React Native companion app for stock counts and distribution documents are also implemented.
 
 Architecture and design records live in [`docs/`](docs/README.md); operational and user guides are documents 16–22 there.
 
@@ -40,12 +40,14 @@ npm run build
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-## Mobile stock-count app
+## Mobile companion app
 
 The Expo/React Native app in [`mobile/`](mobile/README.md) connects to the
-Laravel stocktaking API. Follow its setup instructions to configure a reachable
-API URL and run the app on a device or emulator. The API uses Sanctum bearer
-tokens and the existing stock-count services and authorization policies.
+Laravel API. Follow its setup instructions to configure a reachable API URL and
+run the app on a device or emulator. Besides stock counts, it covers the
+distribution workspace: material requisitions, stock issues, stock transfers,
+and material returns. The API uses Sanctum bearer tokens and the existing domain
+services and authorization policies.
 
 Local defaults in `.env` use MySQL database `ims` (`root`/`root`), database cache/queue/session, `MAIL_MAILER=log`, and `REDIS_CLIENT=predis`.
 
@@ -103,7 +105,7 @@ npx expo-doctor
 
 Tests use MySQL `ims_testing` because the local PHP build has no `pdo_sqlite`. Migrations are written to run on both MySQL and PostgreSQL.
 
-The suite contains **362 automated tests** (356 feature, 6 unit). Recent targeted verification: Catalog **26 tests / 140 assertions**, notifications **29 tests**, and the mobile stock-count API **6 tests / 45 assertions**. The last complete baseline before the notification and mobile additions was **347 tests / 1637 assertions**. A full run takes roughly 8 to 15 minutes; see the [Testing and Quality Guide](docs/21-testing-and-quality-guide.md) for the coverage map, conventions, and release checks.
+The suite contains **372 automated tests** (366 feature, 6 unit). Recent targeted verification: Catalog **26 tests / 140 assertions**, notifications **29 tests**, the mobile stock-count API **6 tests / 45 assertions**, and the mobile distribution API **3 tests / 100 assertions**. The last complete baseline before the notification and mobile additions was **347 tests / 1637 assertions**. A full run takes roughly 15 to 30 minutes on this workstation; see the [Testing and Quality Guide](docs/21-testing-and-quality-guide.md) for the coverage map, conventions, and release checks.
 
 ## Documentation
 
@@ -121,7 +123,7 @@ The suite contains **362 automated tests** (356 feature, 6 unit). Recent targete
 - [UI navigation and screens](docs/12-ui-navigation-and-screens.md)
 - [Phase 1 foundation design](docs/13-phase1-foundation-design.md)
 - [System test cases and flow](docs/14-system-test-cases-and-flow.md)
-- [Mobile stock count app](docs/15-mobile-stock-count.md)
+- [Mobile companion app](docs/15-mobile-stock-count.md)
 - [User guide](docs/16-user-guide.md)
 - [Administration guide](docs/17-administration-guide.md)
 - [Data import reference](docs/18-data-import-reference.md)

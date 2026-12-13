@@ -20,7 +20,7 @@ This directory is the authoritative design record for the Enterprise Inventory M
 | 12 | [UI Navigation & Screens](12-ui-navigation-and-screens.md) | Navigation, screens, states, responsiveness |
 | 13 | [Phase 1 Foundation Design](13-phase1-foundation-design.md) | Approved design for the implemented foundation |
 | 14 | [System Test Cases and Flow](14-system-test-cases-and-flow.md) | Written end-to-end flow and acceptance/regression cases |
-| 15 | [Mobile Stock Count App](15-mobile-stock-count.md) | Expo/React Native count app, mobile API, auth, and run steps |
+| 15 | [Mobile Companion App](15-mobile-stock-count.md) | Expo/React Native counts and distribution app, mobile API, auth, and run steps |
 | 16 | [User Guide](16-user-guide.md) | Day-to-day screens, tasks, and rules for every role |
 | 17 | [Administration Guide](17-administration-guide.md) | Users, roles, settings, sequences, master data, and notifications |
 | 18 | [Data Import Reference](18-data-import-reference.md) | Category and item spreadsheet formats, upsert rules, and error handling |
@@ -52,9 +52,9 @@ current and update the document.
 
 **Phase 8 — Reporting and exports: implemented and verified.** A report centre plus inventory (valuation, movements, slow/non-moving, expiring, ledger reconciliation), procurement (order register, supplier spend), warehouse (utilisation, throughput), project consumption, and audit (activity trail, approval performance) reports. Every report is defined once in `ReportCatalogue` and shares filtering, data scope, decimal normalisation, CSV/Excel/PDF export, and daily snapshots. Dashboard KPI cards are permission-gated.
 
-**Cross-cutting:** notifications (bell, inbox, low-stock and document-lifecycle alerts, encrypted SMTP settings), shared confirmation modals, category/item spreadsheet imports that create or update by code, item-level item class, and a mobile stock-count app with Sanctum authentication are implemented and covered by tests.
+**Cross-cutting:** notifications (bell, inbox, low-stock and document-lifecycle alerts, encrypted SMTP settings), shared confirmation modals, category/item spreadsheet imports that create or update by code, item-level item class, and a mobile companion app with Sanctum authentication are implemented and covered by tests. The mobile app covers stock counts and the full distribution document workspace: material requisitions, stock issues, stock transfers, and material returns.
 
-Verification: the suite now contains **362 automated tests** (356 feature, 6 unit). Recent targeted runs: Catalog **26 tests (140 assertions)**, mobile stock-count API **6 tests (45 assertions)** within Stocktaking, and notifications **29 tests**. The last complete baseline before the notification and mobile additions was **347 tests (1637 assertions)**; run the full suite before each release because it takes roughly 8 to 15 minutes. `vendor/bin/pint --test` is clean. Local verification uses MySQL 9.7; PostgreSQL 16 and Redis/Horizon parity checks remain for the production-hardening phase.
+Verification: the suite now contains **372 automated tests** (366 feature, 6 unit). Recent targeted runs: Catalog **26 tests (140 assertions)**, mobile stock-count API **6 tests (45 assertions)** within Stocktaking, mobile distribution API **3 tests (100 assertions)** within Distribution, and notifications **29 tests**. The last complete baseline before the notification and mobile additions was **347 tests (1637 assertions)**; run the full suite before each release because it takes roughly 15 to 30 minutes on this workstation. `vendor/bin/pint --test` is clean. Local verification uses MySQL 9.7; PostgreSQL 16 and Redis/Horizon parity checks remain for the production-hardening phase.
 
 ## Non-negotiable engineering rules
 

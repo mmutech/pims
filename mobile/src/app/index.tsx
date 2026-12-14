@@ -15,7 +15,7 @@ export default function IndexRoute() {
     );
   }
 
-  return <Redirect href={token ? '/(tabs)/index' : '/login'} />;
+  return <Redirect href={token ? '/(tabs)' : '/login'} />;
 }
 
 const styles = StyleSheet.create({

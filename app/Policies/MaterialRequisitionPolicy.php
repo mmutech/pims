@@ -66,6 +66,17 @@ class MaterialRequisitionPolicy
             && $requisition->isApprovedForIssue();
     }
 
+    public function viewDestinationWarehouse(User $user): bool
+    {
+        return $user->can(Permissions::REQUISITION_REQUESTS_ASSIGN_WAREHOUSE);
+    }
+
+    public function assignWarehouse(User $user, MaterialRequisition $requisition): bool
+    {
+        return $user->can(Permissions::REQUISITION_REQUESTS_ASSIGN_WAREHOUSE)
+            && $requisition->canAssignDestinationWarehouse();
+    }
+
     public function adjustApprovedQuantities(User $user, MaterialRequisition $requisition): bool
     {
         return $user->can(Permissions::REQUISITION_REQUESTS_UPDATE)
@@ -85,9 +96,22 @@ class MaterialRequisitionPolicy
             return true;
         }
 
+        if ($requisition->destination_warehouse_id === null
+            && $user->can(Permissions::REQUISITION_REQUESTS_ASSIGN_WAREHOUSE)) {
+            return true;
+        }
+
         $warehouse = $requisition->destinationWarehouse;
 
-        return $warehouse !== null && $user->hasWarehouseAccess($warehouse, WarehouseAccessLevel::View);
+        if ($warehouse !== null && $user->hasWarehouseAccess($warehouse, WarehouseAccessLevel::View)) {
+            return true;
+        }
+
+        return $requisition->destinations()
+            ->with('warehouse')
+            ->get()
+            ->contains(fn ($destination): bool => $destination->warehouse !== null
+                && $user->hasWarehouseAccess($destination->warehouse, WarehouseAccessLevel::View));
     }
 
     private function canOperate(User $user, MaterialRequisition $requisition): bool
@@ -99,6 +123,14 @@ class MaterialRequisitionPolicy
 
         $warehouse = $requisition->destinationWarehouse;
 
-        return $warehouse !== null && $user->hasWarehouseAccess($warehouse, WarehouseAccessLevel::Operate);
+        if ($warehouse !== null && $user->hasWarehouseAccess($warehouse, WarehouseAccessLevel::Operate)) {
+            return true;
+        }
+
+        return $requisition->destinations()
+            ->with('warehouse')
+            ->get()
+            ->contains(fn ($destination): bool => $destination->warehouse !== null
+                && $user->hasWarehouseAccess($destination->warehouse, WarehouseAccessLevel::Operate));
     }
 }

@@ -13,9 +13,9 @@ final readonly class MaterialRequisitionData
     public function __construct(
         public int $requestingDepartmentId,
         public int $requestedBy,
-        public int $destinationWarehouseId,
         public string $purpose,
         public array $items,
+        public ?int $destinationWarehouseId = null,
         public ?int $costCenterId = null,
         public ?int $projectId = null,
         public ?string $requiredBy = null,
@@ -34,9 +34,9 @@ final readonly class MaterialRequisitionData
         return new self(
             requestingDepartmentId: (int) Arr::get($data, 'requesting_department_id'),
             requestedBy: (int) Arr::get($data, 'requested_by'),
-            destinationWarehouseId: (int) Arr::get($data, 'destination_warehouse_id'),
             purpose: (string) Arr::get($data, 'purpose', ''),
             items: $items,
+            destinationWarehouseId: Input::intOrNull(Arr::get($data, 'destination_warehouse_id')),
             costCenterId: Input::intOrNull(Arr::get($data, 'cost_center_id')),
             projectId: Input::intOrNull(Arr::get($data, 'project_id')),
             requiredBy: Input::stringOrNull(Arr::get($data, 'required_by')),

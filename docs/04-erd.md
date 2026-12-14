@@ -545,6 +545,8 @@ erDiagram
 ```mermaid
 erDiagram
     MATERIAL_REQUISITIONS ||--o{ MATERIAL_REQUISITION_ITEMS : has
+    MATERIAL_REQUISITIONS ||--o{ MATERIAL_REQUISITION_DESTINATIONS : allocates
+    MATERIAL_REQUISITION_ITEMS ||--o{ MATERIAL_REQUISITION_DESTINATIONS : split_across
     MATERIAL_REQUISITIONS ||--o{ STOCK_ISSUES : fulfilled_by
     STOCK_ISSUES ||--o{ STOCK_ISSUE_ITEMS : has
     STOCK_ISSUES ||--|| ISSUE_ACKNOWLEDGEMENTS : acknowledged_by
@@ -555,6 +557,7 @@ erDiagram
     DEPARTMENTS ||--o{ MATERIAL_REQUISITIONS : originates
     PROJECTS ||--o{ MATERIAL_REQUISITIONS : consumes
     WAREHOUSES ||--o{ MATERIAL_REQUISITIONS : destination
+    WAREHOUSES ||--o{ MATERIAL_REQUISITION_DESTINATIONS : provides
     WAREHOUSES ||--o{ STOCK_ISSUES : issues_from
 
     MATERIAL_REQUISITIONS {
@@ -575,6 +578,14 @@ erDiagram
       decimal approved_quantity
       decimal issued_quantity
       decimal outstanding_quantity
+    }
+    MATERIAL_REQUISITION_DESTINATIONS {
+      bigint id PK
+      bigint material_requisition_id FK
+      bigint warehouse_id FK
+      bigint material_requisition_item_id FK
+      decimal allocated_quantity
+      bigint assigned_by FK
     }
     STOCK_ISSUES {
       bigint id PK

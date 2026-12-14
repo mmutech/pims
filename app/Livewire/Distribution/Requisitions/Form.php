@@ -20,6 +20,10 @@ class Form extends Component
 
     public ?int $requisitionId = null;
 
+    public bool $hasDetectedDepartment = false;
+
+    public string $detectedDepartmentName = '';
+
     /** @var array<string, mixed> */
     public array $form = [];
 
@@ -32,11 +36,13 @@ class Form extends Component
             $this->authorize('update', $requisition);
 
             $this->requisitionId = $requisition->id;
+            $requesterDept = $requisition->requestingDepartment;
+            $this->hasDetectedDepartment = $requisition->requester?->department_id !== null;
+            $this->detectedDepartmentName = (string) ($requesterDept?->name ?? '');
             $this->form = [
                 'requesting_department_id' => (string) $requisition->requesting_department_id,
                 'cost_center_id' => $requisition->cost_center_id !== null ? (string) $requisition->cost_center_id : '',
                 'project_id' => $requisition->project_id !== null ? (string) $requisition->project_id : '',
-                'destination_warehouse_id' => (string) $requisition->destination_warehouse_id,
                 'purpose' => (string) $requisition->purpose,
                 'required_by' => $requisition->required_by?->toDateString() ?? '',
                 'priority' => (string) $requisition->priority,
@@ -55,13 +61,14 @@ class Form extends Component
         $this->authorize('create', MaterialRequisition::class);
 
         $user = auth()->user();
-        $warehouses = $this->accessibleWarehouses();
+        $user->loadMissing('department');
+        $this->hasDetectedDepartment = $user->department_id !== null;
+        $this->detectedDepartmentName = (string) ($user->department?->name ?? '');
 
         $this->form = [
             'requesting_department_id' => $user->department_id !== null ? (string) $user->department_id : '',
             'cost_center_id' => $user->cost_center_id !== null ? (string) $user->cost_center_id : '',
             'project_id' => '',
-            'destination_warehouse_id' => (string) ($warehouses->first()->id ?? ''),
             'purpose' => '',
             'required_by' => now()->addDays(7)->toDateString(),
             'priority' => 'normal',
@@ -116,11 +123,14 @@ class Form extends Component
             ? $this->authorize('update', $requisition)
             : $this->authorize('create', MaterialRequisition::class);
 
+        if ($requisition === null && auth()->user()->department_id !== null) {
+            $this->form['requesting_department_id'] = (string) auth()->user()->department_id;
+        }
+
         $this->validate([
             'form.requesting_department_id' => ['required', 'integer', 'exists:departments,id'],
             'form.cost_center_id' => ['nullable', 'integer', 'exists:cost_centers,id'],
             'form.project_id' => ['nullable', 'integer', 'exists:projects,id'],
-            'form.destination_warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'form.purpose' => ['required', 'string', 'max:2000'],
             'form.required_by' => ['nullable', 'date'],
             'form.priority' => ['required', 'string', 'max:30'],
@@ -133,6 +143,7 @@ class Form extends Component
 
         $data = MaterialRequisitionData::fromArray([
             ...$this->form,
+            'destination_warehouse_id' => $requisition?->destination_warehouse_id,
             'requested_by' => auth()->id(),
             'items' => array_map(fn (array $item): array => [
                 'item_id' => (int) $item['item_id'],
@@ -179,7 +190,6 @@ class Form extends Component
             'departments' => $this->scopedDepartments(),
             'costCenters' => $this->scopedCostCenters(),
             'projects' => $this->scopedProjects(),
-            'warehouses' => $this->accessibleWarehouses(),
             'catalogItems' => $this->catalogItems(),
             'units' => $this->unitOptions(),
         ]);

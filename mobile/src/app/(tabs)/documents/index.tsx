@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useAuth } from '../../../auth/AuthProvider';
+import { BackButton } from '../../../components/BackButton';
 import { Message } from '../../../components/CountUi';
 import { route } from '../../../components/DistributionUi';
 import {
@@ -131,7 +132,7 @@ export default function DocumentsHomeScreen() {
         ]}
       >
         <Text style={styles.eyebrow}>PIMS</Text>
-        <Text style={styles.title}>Documents</Text>
+        <Text style={styles.title}>Distributions</Text>
         <Text style={styles.subtitle}>
           Distribution workflows for your warehouses and departments.
         </Text>
@@ -214,6 +215,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   loadingText: { marginTop: 12, color: colors.muted, fontSize: 14 },
+  topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   eyebrow: {
     color: colors.navy,
     fontSize: 11,

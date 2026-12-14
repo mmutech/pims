@@ -20,7 +20,7 @@ export default function RequisitionsScreen() {
     <DocumentsList<RequisitionSummary>
       eyebrow="DISTRIBUTION"
       title="Material requisitions"
-      subtitle="Requests for stock from your destination warehouses."
+      subtitle="Requests for stock for a department or project."
       icon={<ClipboardList size={21} color="#FFFFFF" strokeWidth={2} />}
       summaryTitle="Requisition register"
       summarySubtitle="Drafts, approvals and reservations"
@@ -32,17 +32,27 @@ export default function RequisitionsScreen() {
       }}
       emptyTitle="No requisitions yet"
       emptyCopy="Raise a requisition to request stock for a department or project."
-      card={(requisition) => ({
-        document: requisition.document_number,
-        status: requisition.status,
-        title:
-          requisition.destination_warehouse?.name ?? 'Destination warehouse',
-        subtitle: [
-          requisition.requesting_department?.name,
-          requisition.priority ? `${requisition.priority} priority` : null,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+      card={(requisition) => {
+        const warehouseNames = requisition.destinations
+          .map((d) => d.warehouse?.name)
+          .filter((name): name is string => Boolean(name));
+        const destinationText = requisition.can_view_destination_warehouse
+          ? warehouseNames.length > 0
+            ? warehouseNames.join(', ')
+            : (requisition.destination_warehouse?.name ?? 'Warehouse pending')
+          : null;
+
+        return {
+          document: requisition.document_number,
+          status: requisition.status,
+          title:
+            requisition.requesting_department?.name ?? requisition.purpose,
+          subtitle: [
+            destinationText,
+            requisition.priority ? `${requisition.priority} priority` : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
         meta: `${requisition.item_count} line${
           requisition.item_count === 1 ? '' : 's'
         }${requisition.required_by ? ` · required by ${requisition.required_by}` : ''}`,
@@ -51,7 +61,8 @@ export default function RequisitionsScreen() {
           : requisition.can_reserve
             ? 'Reserve stock →'
             : 'Open requisition →',
-      })}
+        };
+      }}
       onOpen={(requisition) =>
         router.push(route(`/documents/requisitions/${requisition.id}`))
       }

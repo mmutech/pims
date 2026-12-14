@@ -10,6 +10,7 @@ use App\Livewire\Distribution\Issues\Form as IssueForm;
 use App\Livewire\Distribution\Issues\Show as IssueShow;
 use App\Livewire\Distribution\ProjectConsumption\Index as ProjectConsumptionIndex;
 use App\Livewire\Distribution\Requisitions\Form as RequisitionForm;
+use App\Livewire\Distribution\Requisitions\Show as RequisitionShow;
 use App\Livewire\Distribution\Returns\Form as ReturnForm;
 use App\Livewire\Distribution\Returns\Show as ReturnShow;
 use App\Livewire\Distribution\Transfers\Form as TransferForm;
@@ -28,15 +29,15 @@ it('renders every distribution index for a store officer', function () {
     $this->get(route('distribution.project-consumption.index'))->assertOk()->assertSee('Project Consumption');
 });
 
-it('creates a material requisition through the form and renders its detail page', function () {
-    $context = $this->makeDistributionContext();
+it('creates a material requisition without exposing destination warehouse to the requester and lets an inventory officer assign destinations with quantities after approval', function () {
+    $context = $this->makeDistributionContext(stock: '50.0000');
 
     $this->actingAs($context['requester']);
 
     Livewire::test(RequisitionForm::class)
         ->assertOk()
+        ->assertDontSee('Destination warehouse')
         ->set('form.requesting_department_id', (string) $context['department']->id)
-        ->set('form.destination_warehouse_id', (string) $context['warehouse']->id)
         ->set('form.purpose', 'UI smoke requisition for feeder maintenance.')
         ->set('form.priority', 'normal')
         ->set('items.0.item_id', (string) $context['item']->id)
@@ -47,12 +48,52 @@ it('creates a material requisition through the form and renders its detail page'
 
     $requisition = MaterialRequisition::query()->firstOrFail();
 
-    expect($requisition->items)->toHaveCount(1);
+    expect($requisition->items)->toHaveCount(1)
+        ->and($requisition->destination_warehouse_id)->toBeNull();
+
+    $this->get(route('distribution.requisitions.index'))
+        ->assertOk()
+        ->assertDontSee('Warehouse');
 
     $this->get(route('distribution.requisitions.show', $requisition))
         ->assertOk()
         ->assertSee($requisition->document_number)
-        ->assertSee('UI smoke requisition for feeder maintenance.');
+        ->assertSee('UI smoke requisition for feeder maintenance.')
+        ->assertDontSee('Destination warehouse');
+
+    $requisition = $this->submitAndApproveRequisition($requisition, $context);
+
+    $this->actingAs($context['requester'])
+        ->get(route('distribution.requisitions.show', $requisition))
+        ->assertOk()
+        ->assertDontSee('Destination warehouse');
+
+    $this->actingAs($context['warehouse_manager']);
+
+    $warehouseId = $context['warehouse']->id;
+    $requisitionItemId = $requisition->items->first()->id;
+
+    Livewire::test(RequisitionShow::class, ['requisition' => $requisition])
+        ->assertOk()
+        ->assertSee('Destination warehouse selection')
+        ->assertSee($context['warehouse']->name)
+        ->assertSee('Full stock')
+        ->set('selectedWarehouses.'.$warehouseId, true)
+        ->set('allocationQuantities.'.$warehouseId.'.'.$requisitionItemId, '5')
+        ->call('assignDestinations')
+        ->assertHasNoErrors();
+
+    $requisition->refresh()->load(['items', 'destinations', 'issues']);
+    $issue = $requisition->issues->first();
+
+    expect($requisition->destination_warehouse_id)->toBe($warehouseId)
+        ->and($requisition->destinations)->toHaveCount(1)
+        ->and($requisition->destinations->first()->warehouse_id)->toBe($warehouseId)
+        ->and($requisition->destinations->first()->allocated_quantity)->toBe('5.0000')
+        ->and($requisition->items->first()->reserved_quantity)->toBe('5.0000')
+        ->and($requisition->issues)->toHaveCount(1)
+        ->and($issue?->warehouse_id)->toBe($warehouseId)
+        ->and($issue?->status->value)->toBe('draft');
 });
 
 it('issues reserved stock through the issue screen and acknowledges it as the recipient', function () {

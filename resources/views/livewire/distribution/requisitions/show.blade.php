@@ -50,10 +50,32 @@
                     <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Requester</dt>
                     <dd class="text-sm font-medium">{{ $requisition->requester?->name ?? '—' }}</dd>
                 </div>
-                <div>
-                    <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Destination warehouse</dt>
-                    <dd class="text-sm font-medium">{{ $requisition->destinationWarehouse?->name ?? '—' }}</dd>
-                </div>
+                @if ($canViewDestinationWarehouse)
+                    @php
+                        $assignedWarehouses = $requisition->destinations
+                            ->groupBy('warehouse_id')
+                            ->map(function ($rows) {
+                                $warehouse = $rows->first()?->warehouse;
+                                $total = $rows->reduce(
+                                    fn (string $carry, $row): string => App\Support\Decimal::add($carry, (string) $row->allocated_quantity, App\Support\Decimal::QUANTITY_SCALE),
+                                    '0.0000',
+                                );
+
+                                return ($warehouse?->name ?? 'Warehouse').' ('.(rtrim(rtrim($total, '0'), '.') ?: '0').')';
+                            })
+                            ->values();
+                    @endphp
+                    <div>
+                        <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Destination warehouse(s)</dt>
+                        <dd class="text-sm font-medium">
+                            @if ($assignedWarehouses->isNotEmpty())
+                                {{ $assignedWarehouses->implode(', ') }}
+                            @else
+                                {{ $requisition->destinationWarehouse?->name ?? 'Pending inventory officer assignment' }}
+                            @endif
+                        </dd>
+                    </div>
+                @endif
                 <div>
                     <dt class="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Project</dt>
                     <dd class="text-sm font-medium">{{ $requisition->project?->name ?? 'Not project-funded' }}</dd>
@@ -94,12 +116,131 @@
             @endif
 
             @can('create', App\Domain\Distribution\Models\StockIssue::class)
-                @if (in_array($requisition->status, [App\Enums\RequisitionStatus::Reserved, App\Enums\RequisitionStatus::PartiallyIssued, App\Enums\RequisitionStatus::PartiallyApproved, App\Enums\RequisitionStatus::Approved], true))
+                @if ($requisition->destination_warehouse_id !== null && in_array($requisition->status, [App\Enums\RequisitionStatus::Reserved, App\Enums\RequisitionStatus::PartiallyIssued, App\Enums\RequisitionStatus::PartiallyApproved, App\Enums\RequisitionStatus::Approved], true))
                     <flux:button class="w-full" variant="primary" icon="arrow-up-tray" :href="route('distribution.issues.create', ['requisition' => $requisition->id])" wire:navigate>Issue stock</flux:button>
                 @endif
             @endcan
         </flux:card>
     </div>
+
+    @if ($canAssignWarehouse)
+        <flux:card class="space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <flux:heading>Destination warehouse selection &amp; auto-issue</flux:heading>
+                    <flux:subheading>Select one or more warehouses and specify the quantity to provide from each. Saving reserves stock and automatically creates a draft stock issue per selected destination.</flux:subheading>
+                </div>
+                @if ($requisition->destinations->isEmpty() && $requisition->destination_warehouse_id === null)
+                    <flux:badge color="amber">Awaiting warehouse selection</flux:badge>
+                @endif
+            </div>
+
+            <div class="grid gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs sm:grid-cols-2 lg:grid-cols-3 dark:border-zinc-700 dark:bg-zinc-800/50">
+                @foreach ($requisition->items as $reqItem)
+                    @php
+                        $unreserved = $reqItem->unreservedQuantity();
+                        $allocatedNow = $allocatedByItem[$reqItem->id] ?? '0.0000';
+                    @endphp
+                    @if (App\Support\Decimal::isPositive($unreserved))
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-medium">{{ $reqItem->item?->code }} — {{ $reqItem->item?->name }}</span>
+                            <span class="shrink-0">
+                                <span class="font-semibold">{{ rtrim(rtrim($allocatedNow, '0'), '.') ?: '0' }}</span>
+                                / {{ rtrim(rtrim($unreserved, '0'), '.') }} {{ $reqItem->unitOfMeasure?->code }}
+                            </span>
+                        </div>
+                    @endif
+                @endforeach
+            </div>
+
+            <form wire:submit="assignDestinations" class="space-y-4">
+                @if ($availableDestinations !== [])
+                    <div class="grid gap-3 md:grid-cols-2">
+                        @foreach ($availableDestinations as $option)
+                            @php
+                                $whId = (int) $option['warehouse_id'];
+                                $isSelected = (bool) ($selectedWarehouses[$whId] ?? false);
+                            @endphp
+                            <div class="rounded-lg border p-3 {{ $isSelected ? 'border-zinc-900 bg-zinc-50 dark:border-zinc-200 dark:bg-zinc-800/60' : 'border-zinc-200 dark:border-zinc-700' }}" wire:key="destination-option-{{ $whId }}">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="flex cursor-pointer items-center gap-2">
+                                        <input
+                                            type="checkbox"
+                                            wire:model.live="selectedWarehouses.{{ $whId }}"
+                                            @disabled($option['already_assigned'] || $option['matched_items_count'] === 0)
+                                            class="h-4 w-4 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500"
+                                        />
+                                        <div>
+                                            <div class="text-sm font-semibold">{{ $option['code'] }} — {{ $option['name'] }}</div>
+                                            <div class="text-xs text-zinc-500 dark:text-zinc-400">
+                                                {{ $option['fulfilled_items_count'] }}/{{ $option['total_items_count'] }} fully covered
+                                            </div>
+                                        </div>
+                                    </label>
+                                    <div class="flex items-center gap-1.5">
+                                        @if ($option['already_assigned'])
+                                            <flux:badge size="sm" color="blue">Already issued</flux:badge>
+                                        @else
+                                            <flux:badge size="sm" :color="match ($option['fulfillment_status']) {
+                                                'full' => 'green',
+                                                'partial' => 'amber',
+                                                default => 'zinc',
+                                            }">
+                                                {{ match ($option['fulfillment_status']) {
+                                                    'full' => 'Full stock',
+                                                    'partial' => 'Partial stock',
+                                                    default => 'No stock',
+                                                } }}
+                                            </flux:badge>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="mt-3 space-y-2 border-t border-zinc-200 pt-2 text-xs dark:border-zinc-700">
+                                    @foreach ($option['items'] as $line)
+                                        @php
+                                            $reqItemId = (int) $line['material_requisition_item_id'];
+                                        @endphp
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <div class="truncate font-medium">{{ $line['item_code'] }} — {{ $line['item_name'] }}</div>
+                                                <div class="{{ $line['is_sufficient'] ? 'text-emerald-600 dark:text-emerald-400' : (App\Support\Decimal::isPositive($line['available_quantity']) ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400') }}">
+                                                    Available: {{ rtrim(rtrim($line['available_quantity'], '0'), '.') ?: '0' }} / Needed: {{ rtrim(rtrim($line['required_quantity'], '0'), '.') }} {{ $line['unit'] }}
+                                                </div>
+                                            </div>
+                                            @if ($isSelected && App\Support\Decimal::isPositive($line['available_quantity']))
+                                                <div class="w-28 shrink-0">
+                                                    <flux:input
+                                                        wire:model.live="allocationQuantities.{{ $whId }}.{{ $reqItemId }}"
+                                                        type="number"
+                                                        step="0.0001"
+                                                        min="0"
+                                                        :max="$line['available_quantity']"
+                                                        size="sm"
+                                                        aria-label="Quantity from {{ $option['name'] }} for {{ $line['item_name'] }}"
+                                                    />
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="flex justify-end">
+                        <flux:button type="submit" variant="primary" icon="building-storefront">
+                            Assign destinations &amp; create issues
+                        </flux:button>
+                    </div>
+                @else
+                    <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">
+                        No active warehouses with operate access are available.
+                    </flux:text>
+                @endif
+            </form>
+        </flux:card>
+    @endif
 
     <flux:card class="space-y-4">
         <div class="flex items-center justify-between">
@@ -160,7 +301,9 @@
             <flux:table>
                 <flux:table.columns>
                     <flux:table.column>Item</flux:table.column>
-                    <flux:table.column>Warehouse</flux:table.column>
+                    @if ($canViewDestinationWarehouse)
+                        <flux:table.column>Warehouse</flux:table.column>
+                    @endif
                     <flux:table.column align="end">Outstanding</flux:table.column>
                     <flux:table.column>Expected date</flux:table.column>
                 </flux:table.columns>
@@ -168,7 +311,9 @@
                     @foreach ($backorders as $backorder)
                         <flux:table.row :key="$backorder->id">
                             <flux:table.cell>{{ $backorder->requisitionItem?->item?->name ?? '—' }}</flux:table.cell>
-                            <flux:table.cell>{{ $backorder->warehouse?->name ?? '—' }}</flux:table.cell>
+                            @if ($canViewDestinationWarehouse)
+                                <flux:table.cell>{{ $backorder->warehouse?->name ?? '—' }}</flux:table.cell>
+                            @endif
                             <flux:table.cell align="end">{{ rtrim(rtrim($backorder->outstanding_quantity, '0'), '.') }}</flux:table.cell>
                             <flux:table.cell>{{ $backorder->expected_date?->format('d M Y') ?? '—' }}</flux:table.cell>
                         </flux:table.row>
@@ -183,7 +328,12 @@
 
         @forelse ($requisition->issues as $issue)
             <div class="flex items-center justify-between rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-700">
-                <a href="{{ route('distribution.issues.show', $issue) }}" wire:navigate class="font-medium hover:underline">{{ $issue->document_number }}</a>
+                <div>
+                    <a href="{{ route('distribution.issues.show', $issue) }}" wire:navigate class="font-medium hover:underline">{{ $issue->document_number }}</a>
+                    @if ($canViewDestinationWarehouse && $issue->warehouse)
+                        <span class="ml-2 text-xs text-zinc-500 dark:text-zinc-400">{{ $issue->warehouse->name }}</span>
+                    @endif
+                </div>
                 <div class="flex items-center gap-3">
                     <span class="text-zinc-500 dark:text-zinc-400">{{ $issue->issue_date?->format('d M Y') }}</span>
                     <flux:badge size="sm">{{ $issue->status->label() }}</flux:badge>

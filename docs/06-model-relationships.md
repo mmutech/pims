@@ -135,8 +135,9 @@ public function canAccessProject(Project $p): bool;   // global, manager, or act
 
 | Model | Table | Key relationships | Casts / traits |
 |-------|-------|-------------------|----------------|
-| `MaterialRequisition` | `material_requisitions` | belongsTo Department (`requesting_department_id`), CostCenter, Project, requester(User `requested_by`), destination Warehouse, approver(User `approved_by`); hasMany items, issues, approvalRequests; `scopeVisibleTo`, `scopeSearch`; `ApprovalRequest` via `Approvable` | `status` RequisitionStatus, `priority` string (`low|normal|high|urgent`), dates/datetimes, SoftDeletes, LogsActivity |
+| `MaterialRequisition` | `material_requisitions` | belongsTo Department (`requesting_department_id`), CostCenter, Project, requester(User `requested_by`), destination Warehouse, approver(User `approved_by`); hasMany items, issues, destinations, approvalRequests; `scopeVisibleTo`, `scopeSearch`; `ApprovalRequest` via `Approvable` | `status` RequisitionStatus, `priority` string (`low|normal|high|urgent`), dates/datetimes, SoftDeletes, LogsActivity |
 | `MaterialRequisitionItem` | `material_requisition_items` | belongsTo MaterialRequisition, Item, UnitOfMeasure; hasMany backorders, issueItems; `unreservedQuantity()` | requested/approved/reserved/issued/outstanding `decimal:4` |
+| `MaterialRequisitionDestination` | `material_requisition_destinations` | belongsTo MaterialRequisition (`requisition`), Warehouse, MaterialRequisitionItem (`requisitionItem`), assigner(User `assignedBy`) | `allocated_quantity` `decimal:4`, `assigned_at` datetime |
 | `MaterialBackorder` | `material_backorders` | belongsTo MaterialRequisitionItem (`requisitionItem`), Warehouse; `scopeOpen`; `outstandingQuantity()` | `status` MaterialBackorderStatus, `outstanding_quantity` `decimal:4`, `expected_date` date |
 | `StockIssue` | `stock_issues` | belongsTo MaterialRequisition (`requisition`), Warehouse, recipient/issuer(User), poster(User), `transaction` (StockTransaction); hasMany items; hasOne acknowledgement; `scopeVisibleTo`, `scopeSearch`; state helpers `canBeEdited`, `canBePosted`, `canBeReversed`, `canBeCancelled`, `isAcknowledged` | `status` IssueStatus, `posted_at` datetime |
 | `StockIssueItem` | `stock_issue_items` | belongsTo StockIssue (`issue`), MaterialRequisitionItem (`requisitionItem`), Item, UnitOfMeasure, StockReservationItem (`reservationItem`), StockDimension (`dimension`), ItemBatch (`batch`), StockTransactionItem (`transactionItem`) | `issued_quantity` decimal:4, `unit_cost` decimal:6, `total_cost` decimal:2 |
@@ -223,7 +224,7 @@ The reporting-only newcomers therefore add **one table** (`report_snapshots`) an
 | SupplierReturn | `SupplierReturnPolicy` | viewAny, view, create, update, delete, post, cancel + supplier/warehouse scope |
 | InventoryBalance | `InventoryBalancePolicy` | viewAny, view + warehouse scope |
 | StockTransaction | `StockTransactionPolicy` | viewAny, view + warehouse scope |
-| MaterialRequisition | `MaterialRequisitionPolicy` | viewAny, view, create, update, delete, submit, cancel, reserve, adjustApprovedQuantities + requester/destination-warehouse scope |
+| MaterialRequisition | `MaterialRequisitionPolicy` | viewAny, view, create, update, delete, submit, cancel, reserve, adjustApprovedQuantities, viewDestinationWarehouse, assignWarehouse + requester/destination-warehouse scope |
 | StockIssue | `StockIssuePolicy` | viewAny, view, create, update, delete, post, reverse, cancel, acknowledge + warehouse scope; acknowledgement recipient-only |
 | StockTransfer | `StockTransferPolicy` | viewAny, view, create, update, delete, submit, cancel, dispatch, receive, resolve + source/destination warehouse scope |
 | MaterialReturn | `MaterialReturnPolicy` | viewAny, view, create, update, delete, assess, post, cancel + warehouse scope; assessor ≠ returner/creator |

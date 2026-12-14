@@ -37,6 +37,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('{requisition}', [MaterialRequisitionController::class, 'show']);
             Route::put('{requisition}', [MaterialRequisitionController::class, 'update']);
             Route::post('{requisition}/submit', [MaterialRequisitionController::class, 'submit']);
+            Route::post('{requisition}/assign-warehouse', [MaterialRequisitionController::class, 'assignWarehouse']);
             Route::post('{requisition}/reserve', [MaterialRequisitionController::class, 'reserve']);
             Route::post('{requisition}/cancel', [MaterialRequisitionController::class, 'cancel']);
         });

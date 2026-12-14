@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -10,7 +10,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import type { Href } from 'expo-router';
-import { ChevronLeft, LogOut } from 'lucide-react-native';
+import { Calendar, ChevronLeft, ChevronRight, LogOut } from 'lucide-react-native';
 import { colors } from '../theme';
 
 /**
@@ -110,6 +110,212 @@ export function TextField({
         style={[styles.input, multiline && styles.multiline, style]}
       />
       {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+function toIsoDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function parseIsoDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function DatePickerField({
+  label,
+  value,
+  onChange,
+  placeholder = 'Select date',
+  hint,
+}: {
+  label?: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  hint?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const initial = parseIsoDate(value) ?? new Date();
+  const [viewYear, setViewYear] = useState(initial.getFullYear());
+  const [viewMonth, setViewMonth] = useState(initial.getMonth());
+
+  const openPicker = () => {
+    const base = parseIsoDate(value) ?? new Date();
+    setViewYear(base.getFullYear());
+    setViewMonth(base.getMonth());
+    setOpen(true);
+  };
+
+  const shiftMonth = (delta: number) => {
+    const next = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+  };
+
+  const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: (number | null)[] = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const todayIso = toIsoDate(new Date());
+
+  const selectDaysFromToday = (offsetDays: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    onChange(toIsoDate(d));
+    setOpen(false);
+  };
+
+  return (
+    <View style={styles.field}>
+      {label ? <Text style={styles.fieldLabel}>{label}</Text> : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label ?? 'Pick date'}
+        onPress={openPicker}
+        style={({ pressed }) => [
+          styles.input,
+          styles.dateTrigger,
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={value ? styles.dateValue : styles.datePlaceholder}>
+          {value ? formatDate(value) : placeholder}
+        </Text>
+        <Calendar size={18} color={colors.navy} strokeWidth={2} />
+      </Pressable>
+      {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
+
+      <Modal
+        transparent
+        animationType="fade"
+        visible={open}
+        onRequestClose={() => setOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.calendarHeader}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Previous month"
+                onPress={() => shiftMonth(-1)}
+                style={styles.monthNavButton}
+              >
+                <ChevronLeft size={18} color={colors.ink} />
+              </Pressable>
+              <Text style={styles.calendarTitle}>
+                {MONTH_NAMES[viewMonth]} {viewYear}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Next month"
+                onPress={() => shiftMonth(1)}
+                style={styles.monthNavButton}
+              >
+                <ChevronRight size={18} color={colors.ink} />
+              </Pressable>
+            </View>
+
+            <View style={styles.weekdayRow}>
+              {WEEKDAYS.map((day) => (
+                <Text key={day} style={styles.weekdayCell}>
+                  {day}
+                </Text>
+              ))}
+            </View>
+
+            <View style={styles.calendarGrid}>
+              {cells.map((day, index) => {
+                if (day === null) {
+                  return <View key={`blank-${index}`} style={styles.dayCell} />;
+                }
+                const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const selected = value === iso;
+                const isToday = todayIso === iso;
+                return (
+                  <Pressable
+                    key={iso}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      onChange(iso);
+                      setOpen(false);
+                    }}
+                    style={[
+                      styles.dayCell,
+                      isToday && styles.dayToday,
+                      selected && styles.daySelected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dayText,
+                        selected && styles.dayTextSelected,
+                      ]}
+                    >
+                      {day}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.presetRow}>
+              <Pressable
+                onPress={() => selectDaysFromToday(0)}
+                style={styles.presetChip}
+              >
+                <Text style={styles.presetText}>Today</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => selectDaysFromToday(7)}
+                style={styles.presetChip}
+              >
+                <Text style={styles.presetText}>+7 days</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  onChange('');
+                  setOpen(false);
+                }}
+                style={styles.presetChip}
+              >
+                <Text style={styles.presetText}>Clear</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.modalActions}>
+              <ActionButton label="Close" onPress={() => setOpen(false)} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -235,11 +441,9 @@ export function EmptyState({
 export function DetailTopBar({
   title,
   onBack,
-  onSignOut,
 }: {
   title: string;
   onBack: () => void;
-  onSignOut: () => void;
 }) {
   return (
     <View style={styles.topBar}>
@@ -254,14 +458,6 @@ export function DetailTopBar({
       <Text numberOfLines={1} style={styles.topBarTitle}>
         {title}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Sign out"
-        onPress={onSignOut}
-        style={styles.topBarSide}
-      >
-        <LogOut size={19} color={colors.muted} strokeWidth={2} />
-      </Pressable>
     </View>
   );
 }
@@ -434,12 +630,12 @@ const styles = StyleSheet.create({
     height: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    // justifyContent: 'space-between',
   },
   topBarSide: { width: 40, height: 40, justifyContent: 'center' },
   topBarTitle: {
     flex: 1,
-    textAlign: 'center',
+    // textAlign: 'center',
     color: colors.ink,
     fontWeight: '800',
     fontSize: 16,
@@ -460,4 +656,59 @@ const styles = StyleSheet.create({
   },
   modalTitle: { color: colors.ink, fontSize: 17, fontWeight: '800' },
   modalActions: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  dateTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dateValue: { fontSize: 14, color: colors.ink, fontWeight: '600' },
+  datePlaceholder: { fontSize: 14, color: colors.muted },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  calendarTitle: { color: colors.ink, fontSize: 15, fontWeight: '800' },
+  monthNavButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekdayRow: { flexDirection: 'row', marginBottom: 6 },
+  weekdayCell: {
+    width: '14.285%',
+    textAlign: 'center',
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  dayCell: {
+    width: '14.285%',
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+  },
+  dayToday: { borderWidth: 1, borderColor: colors.navy },
+  daySelected: { backgroundColor: colors.navy },
+  dayText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  dayTextSelected: { color: '#FFFFFF', fontWeight: '800' },
+  presetRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+    flexWrap: 'wrap',
+  },
+  presetChip: {
+    borderRadius: 14,
+    backgroundColor: colors.navySoft,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  presetText: { color: colors.navy, fontSize: 12, fontWeight: '700' },
 });

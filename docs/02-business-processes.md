@@ -195,13 +195,14 @@ Draft → Submitted → Approved (full/partial) → Reserved → Issued (full/pa
                   ↘ Rejected / Returned for correction
 ```
 
-1. Requester selects originating department/project/cost centre, destination warehouse, purpose, required-by date, and lines.
+1. Requester captures purpose, required-by date, and lines. The requesting department is detected from the requester's profile and shown read-only, and the required-by date is chosen from a date picker.
 2. Approval engine routes by value, org unit, project, and warehouse. Partial approval sets approved quantities per line.
-3. Stock verification checks available = on-hand − reserved across authorized warehouses.
-4. Reservation locks stock for the requisition (or a specific batch/serial). Reservations expire per policy.
-5. Store Issue Voucher records physical issuance, batch/serial selection, and bin.
-6. Recipient acknowledges receipt (signature/OTP/user confirmation) before the issue is closed.
-7. Posting decreases on-hand and reserved, writes ledger, and records project/department consumption.
+3. After approval an inventory officer (`requisition.requests.assign_warehouse`) selects one or more destination warehouses and the quantity each provides per line. Saving reserves that stock at every selected destination and auto-creates one draft stock issue per destination, issued to the requester. A single destination is stored on `destination_warehouse_id`; a split allocation leaves it null and records the split in `material_requisition_destinations`.
+4. Stock verification checks available = on-hand − reserved across authorized warehouses.
+5. Reservation locks stock for the requisition (or a specific batch/serial). Reservations expire per policy.
+6. Store Issue Voucher records physical issuance, batch/serial selection, and bin.
+7. Recipient acknowledges receipt (signature/OTP/user confirmation) before the issue is closed.
+8. Posting decreases on-hand and reserved, writes ledger, and records project/department consumption.
 
 ### 6.2 Shortages and backorders
 
@@ -221,7 +222,7 @@ Draft → Submitted → Approved (full/partial) → Reserved → Issued (full/pa
 ### 6.4 Implemented state machine (Phase 6)
 
 ```
-draft ─submit─▶ submitted ─approve(full)─▶ approved ─reserve─▶ reserved
+draft ─submit─▶ submitted ─approve(full)─▶ approved ─reserve/assign destinations─▶ reserved
                       │                        └─approve(partial)─▶ partially_approved
                       ├─reject─▶ rejected
                       └─return for correction─▶ returned ─resubmit─▶ submitted
@@ -233,6 +234,7 @@ draft/submitted/approved/partially_approved/reserved/partially_issued/issued ─
 - `MaterialRequisitionService` owns create/update, submit, approved-quantity adjustment, reservation, cancellation, and deletion. Deletion is limited to drafts with no downstream documents.
 - The `material_requisition` approval callback writes `approved_quantity` (defaulting to the requested quantity), recomputes `outstanding_quantity`, and sets `partially_approved` when any line is reduced.
 - `reserve()` walks available warehouse stock (batch-aware) and creates or updates `material_backorders` for the uncovered balance. Reservation release is explicit and activity-logged.
+- `assignDestinations()` lets an inventory officer split an approved requisition across one or more destination warehouses with per-item quantities. It validates the actor, active warehouse operate access, duplicate warehouses, and per-item totals against the unreserved quantity; then reserves stock at each warehouse, records `material_requisition_destinations`, increments reserved quantities, and auto-creates one draft stock issue per destination. `destination_warehouse_id` is set only when exactly one warehouse is assigned.
 - `StockIssueService` creates drafts from the latest open reservation, posts through `InventoryPostingService` with movement type `Issue`, consumes reservation lines, rejects quantities above the reserved amount, and updates requisition reserved/issued/outstanding quantities. Reversal posts a compensating transaction; cancellation is limited to drafts.
 - Acknowledgement is written once per issue and restricted to the recipient. The issuer needs `workflow.override` to acknowledge on the recipient's behalf, and the exception is audited.
 - Project/department consumption value is captured on `stock_issue_items.total_cost` at posting and aggregated by `StockIssueService::projectConsumption()`.

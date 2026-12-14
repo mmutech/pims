@@ -130,7 +130,7 @@ Current test counts by area:
 | Application smoke | 4 | Phase 1 index and detail screens, activity log, administration gating |
 | Auth | 20 | Sign-in, registration, email verification, password reset, confirmation, password update |
 | Catalog | 26 | Items, categories, units, NIV/GL code generation, specification and unit handling, spreadsheet import, upsert by code, form validation |
-| Distribution | 64 | Material requisitions, reservations and backorders, issues and acknowledgement, transfers and in-transit stock, returns and condition routing, policy scope, mobile API |
+| Distribution | 65 | Material requisitions, department auto-detection and multi-destination splitting, reservations and backorders, issues and acknowledgement, transfers and in-transit stock, returns and condition routing, policy scope, mobile API |
 | Inventory | 18 | Reservation lifecycle, valuation, FIFO layers, ledger/balance reconciliation, mismatch detection |
 | Notifications | 29 | Bell counts, inbox read state, queued delivery, low-stock alerts, document lifecycle events, mail settings |
 | Organization | 4 | Organization scoping and access boundaries |
@@ -145,8 +145,8 @@ Current test counts by area:
 | Feature example | 1 | Framework HTTP smoke test |
 
 The counts above are a guide, not a contract; add tests with each change and
-update this table when a domain grows materially. They currently sum to **372
-tests (366 feature, 6 unit)**.
+update this table when a domain grows materially. They currently sum to **373
+tests (367 feature, 6 unit)**.
 
 ## 6. How tests are built
 
@@ -254,11 +254,13 @@ Notes:
 Automated coverage is on the API side. `tests/Feature/Stocktaking/MobileStockCountApiTest.php`
 (6 tests, 45 assertions) covers sign-in, unauthorized access, the count list,
 starting a count, item listing/search, quantity entry, and blind-count masking.
-`tests/Feature/Distribution/MobileDistributionApiTest.php` covers the
-distribution workspace end to end: requisition create/submit/reserve and
-permission flags, issue create/post/acknowledge and return lines, transfer
-create/submit/dispatch/receive with discrepancy resolution, and material return
-create/assess/post.
+`tests/Feature/Distribution/MobileDistributionApiTest.php` (4 tests, 130
+assertions) covers the distribution workspace end to end: requisition
+create/submit with the default department and required-by date,
+multi-destination assignment with per-item quantities and one auto-created
+draft issue per destination, permission flags, issue create/post/acknowledge and
+return lines, transfer create/submit/dispatch/receive with discrepancy
+resolution, and material return create/assess/post.
 
 Manual checks on a device or emulator (online only):
 

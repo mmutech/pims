@@ -11,6 +11,7 @@ use App\Enums\RequisitionStatus;
 use App\Http\Controllers\Api\Mobile\Concerns\SerializesDistribution;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Decimal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class MaterialRequisitionController extends Controller
         $search = trim((string) ($filters['search'] ?? ''));
 
         $requisitions = MaterialRequisition::query()
-            ->with(['requestingDepartment', 'destinationWarehouse', 'requester', 'project'])
+            ->with(['requestingDepartment', 'destinationWarehouse', 'destinations.warehouse', 'requester', 'project'])
             ->withCount('items')
             ->visibleTo($user)
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
@@ -66,7 +67,13 @@ class MaterialRequisitionController extends Controller
     {
         Gate::authorize('create', MaterialRequisition::class);
 
-        return response()->json($this->distributionOptions($request->user()));
+        $user = $request->user()->loadMissing('department');
+        $options = $this->distributionOptions($user);
+        $options['warehouses'] = [];
+        $options['default_department_id'] = $user->department_id;
+        $options['default_department'] = $this->departmentData($user->department);
+
+        return response()->json($options);
     }
 
     public function show(Request $request, MaterialRequisition $requisition): JsonResponse
@@ -80,9 +87,13 @@ class MaterialRequisitionController extends Controller
     {
         Gate::authorize('create', MaterialRequisition::class);
 
+        $user = $request->user();
+        $validated = $this->validated($request, $user);
+
         $data = MaterialRequisitionData::fromArray([
-            ...$this->validated($request),
-            'requested_by' => $request->user()->id,
+            ...$validated,
+            'requesting_department_id' => $user->department_id ?? $validated['requesting_department_id'],
+            'requested_by' => $user->id,
         ]);
 
         $requisition = $this->runDomainAction(
@@ -100,8 +111,12 @@ class MaterialRequisitionController extends Controller
     {
         Gate::authorize('update', $requisition);
 
+        $validated = $this->validated($request, $request->user(), $requisition);
+
         $data = MaterialRequisitionData::fromArray([
-            ...$this->validated($request),
+            ...$validated,
+            'requesting_department_id' => $validated['requesting_department_id'] ?? $requisition->requesting_department_id,
+            'destination_warehouse_id' => $requisition->destination_warehouse_id,
             'requested_by' => $requisition->requested_by,
         ]);
 
@@ -119,6 +134,52 @@ class MaterialRequisitionController extends Controller
 
         $this->runDomainAction(
             fn () => $service->submit($requisition, $request->user()),
+            'requisition',
+        );
+
+        return response()->json($this->detail($requisition->refresh(), $request->user()));
+    }
+
+    public function assignWarehouse(
+        Request $request,
+        MaterialRequisition $requisition,
+        MaterialRequisitionService $service,
+    ): JsonResponse {
+        Gate::authorize('assignWarehouse', $requisition);
+
+        $validated = $request->validate([
+            'destination_warehouse_id' => ['required_without:destinations', 'nullable', 'integer', 'exists:warehouses,id'],
+            'destinations' => ['required_without:destination_warehouse_id', 'array', 'min:1'],
+            'destinations.*.warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
+            'destinations.*.items' => ['required', 'array', 'min:1'],
+            'destinations.*.items.*.material_requisition_item_id' => ['required', 'integer', 'exists:material_requisition_items,id'],
+            'destinations.*.items.*.quantity' => [
+                'required',
+                'numeric',
+                'min:0',
+                'decimal:0,4',
+                'regex:/^\d{1,14}(?:\.\d{1,4})?$/',
+            ],
+        ]);
+
+        $this->runDomainAction(
+            function () use ($service, $requisition, $validated, $request): void {
+                if (isset($validated['destinations'])) {
+                    $service->assignDestinations(
+                        $requisition,
+                        $validated['destinations'],
+                        $request->user(),
+                    );
+
+                    return;
+                }
+
+                $service->assignDestinationWarehouse(
+                    $requisition,
+                    (int) $validated['destination_warehouse_id'],
+                    $request->user(),
+                );
+            },
             'requisition',
         );
 
@@ -156,13 +217,19 @@ class MaterialRequisitionController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validated(Request $request): array
+    private function validated(Request $request, User $user, ?MaterialRequisition $existing = null): array
     {
+        $hasDepartment = ($existing?->requesting_department_id ?? $user->department_id) !== null;
+
         return $request->validate([
-            'requesting_department_id' => ['required', 'integer', 'exists:departments,id'],
+            'requesting_department_id' => [
+                $hasDepartment ? 'sometimes' : 'required',
+                'nullable',
+                'integer',
+                'exists:departments,id',
+            ],
             'cost_center_id' => ['nullable', 'integer', 'exists:cost_centers,id'],
             'project_id' => ['nullable', 'integer', 'exists:projects,id'],
-            'destination_warehouse_id' => ['required', 'integer', 'exists:warehouses,id'],
             'purpose' => ['required', 'string', 'max:2000'],
             'required_by' => ['nullable', 'date'],
             'priority' => ['required', 'string', Rule::in(['low', 'normal', 'high', 'urgent'])],
@@ -186,12 +253,38 @@ class MaterialRequisitionController extends Controller
      */
     private function summary(MaterialRequisition $requisition, User $user): array
     {
+        $canViewDestination = $user->can('viewDestinationWarehouse', MaterialRequisition::class);
+        $destinations = [];
+
+        if ($canViewDestination) {
+            $requisition->loadMissing('destinations.warehouse');
+            $destinations = $requisition->destinations
+                ->groupBy('warehouse_id')
+                ->map(function ($rows): array {
+                    $warehouse = $rows->first()?->warehouse;
+                    $total = $rows->reduce(
+                        fn (string $carry, $row): string => Decimal::add($carry, (string) $row->allocated_quantity, Decimal::QUANTITY_SCALE),
+                        '0.0000',
+                    );
+
+                    return [
+                        'warehouse' => $this->warehouseData($warehouse),
+                        'allocated_quantity' => $total,
+                    ];
+                })
+                ->values()
+                ->all();
+        }
+
         return [
             'id' => $requisition->id,
             'document_number' => $requisition->document_number,
             'status' => $requisition->status->value,
             'requesting_department' => $this->departmentData($requisition->requestingDepartment),
-            'destination_warehouse' => $this->warehouseData($requisition->destinationWarehouse),
+            'destination_warehouse' => $canViewDestination
+                ? $this->warehouseData($requisition->destinationWarehouse)
+                : null,
+            'destinations' => $destinations,
             'requester' => $this->userData($requisition->requester),
             'project' => $this->projectData($requisition->project),
             'purpose' => $requisition->purpose,
@@ -201,7 +294,14 @@ class MaterialRequisitionController extends Controller
             'created_at' => $requisition->created_at?->toIso8601String(),
             'can_update' => $user->can('update', $requisition),
             'can_submit' => $user->can('submit', $requisition),
-            'can_reserve' => $user->can('reserve', $requisition),
+            'can_view_destination_warehouse' => $canViewDestination,
+            'can_assign_warehouse' => $user->can('assignWarehouse', $requisition),
+            'can_reserve' => $requisition->destination_warehouse_id !== null
+                && in_array($requisition->status, [
+                    RequisitionStatus::Approved,
+                    RequisitionStatus::PartiallyApproved,
+                ], true)
+                && $user->can('reserve', $requisition),
             'can_cancel' => $user->can('cancel', $requisition),
         ];
     }
@@ -217,11 +317,12 @@ class MaterialRequisitionController extends Controller
             'items.backorders',
             'requestingDepartment',
             'destinationWarehouse',
+            'destinations.warehouse',
             'requester',
             'project',
             'costCenter',
             'approvedBy',
-            'issues',
+            'issues.warehouse',
         ]);
         $requisition->loadCount('items');
 
@@ -230,6 +331,8 @@ class MaterialRequisitionController extends Controller
             ->where('source_type', $requisition->getMorphClass())
             ->where('source_id', $requisition->id)
             ->exists();
+
+        $canAssignWarehouse = $user->can('assignWarehouse', $requisition);
 
         return [
             ...$this->summary($requisition, $user),
@@ -242,9 +345,13 @@ class MaterialRequisitionController extends Controller
             'cancelled_at' => $requisition->cancelled_at?->toIso8601String(),
             'cancellation_reason' => $requisition->cancellation_reason,
             'has_open_reservation' => $hasOpenReservation,
-            'can_create_issue' => $hasOpenReservation
+            'can_create_issue' => $requisition->destination_warehouse_id !== null
+                && $hasOpenReservation
                 && $user->can('create', StockIssue::class)
                 && $requisition->isApprovedForIssue(),
+            'available_destinations' => $canAssignWarehouse
+                ? app(MaterialRequisitionService::class)->availableDestinationsFor($requisition, $user)
+                : [],
             'items' => $requisition->items->map(fn ($item): array => [
                 'id' => $item->id,
                 'item_id' => $item->item_id,
@@ -264,6 +371,9 @@ class MaterialRequisitionController extends Controller
                     'document_number' => $issue->document_number,
                     'status' => $issue->status->value,
                     'issue_date' => $issue->issue_date?->toDateString(),
+                    'warehouse' => $user->can('viewDestinationWarehouse', MaterialRequisition::class)
+                        ? $this->warehouseData($issue->warehouse)
+                        : null,
                 ])
                 ->values(),
         ];

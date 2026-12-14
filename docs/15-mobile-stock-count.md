@@ -43,6 +43,7 @@ current token.
 | `GET/PUT` | `/api/v1/material-requisitions/{requisition}` | Detail or edit a draft. |
 | `POST` | `/api/v1/material-requisitions/{requisition}/submit` | Submit for approval. |
 | `POST` | `/api/v1/material-requisitions/{requisition}/reserve` | Reserve stock for an approved requisition. |
+| `POST` | `/api/v1/material-requisitions/{requisition}/assign-warehouse` | Assign one or more destination warehouses with per-item quantities; reserves stock and auto-creates a draft issue per destination. |
 | `POST` | `/api/v1/material-requisitions/{requisition}/cancel` | Cancel with a reason. |
 | `GET/POST` | `/api/v1/stock-issues` | List issues or create one from a reserved requisition. |
 | `GET` | `/api/v1/stock-issues/create-options` | Requisitions with open reservations and outstanding lines. |
@@ -96,13 +97,18 @@ are currently allowed.
 The **Documents** tab lists the four distribution modules with live counts.
 
 - **Material requisitions** — create a request for a department or project,
-  add catalog lines with requested quantities, submit it for approval, reserve
-  stock once approved, and cancel when it is no longer needed. Opening a
-  requisition with reserved stock offers **Create stock issue**.
-- **Stock issues** — create an issue from a requisition that has an open stock
-  reservation, enter quantities per reserved line, post it to move stock,
-  record recipient acknowledgement, reverse a posting with a reason, or cancel
-  a draft. A posted issue offers **Create return**.
+  add catalog lines with requested quantities, submit it for approval, and cancel
+  when it is no longer needed. The requesting department is prefilled from the
+  requester's profile and the required-by date uses a calendar picker. Once
+  approved, an inventory officer can tick one or more destination warehouses,
+  enter the quantity each provides per line, and save; the API reserves the stock
+  and auto-creates a draft issue for every selected destination. A requisition
+  with a single destination and reserved stock offers **Create stock issue**.
+- **Stock issues** — open the issues auto-created from a destination assignment,
+  or create one from a requisition that has an open stock reservation, enter
+  quantities per reserved line, post it to move stock, record recipient
+  acknowledgement, reverse a posting with a reason, or cancel a draft. A posted
+  issue offers **Create return**.
 - **Stock transfers** — create a transfer between two warehouses, submit it for
   approval, dispatch approved quantities (selecting a batch for batch-tracked
   items), receive a posted dispatch, and record received, damaged, and missing

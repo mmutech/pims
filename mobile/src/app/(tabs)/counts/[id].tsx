@@ -349,9 +349,9 @@ export default function CountDetailScreen() {
             <ChevronLeft size={30} color={colors.ink} strokeWidth={2} />
           </Pressable>
           <Text style={styles.topBarTitle}>Count details</Text>
-          <Pressable onPress={() => void handleSignOut()} style={styles.signOutButton}>
+          {/* <Pressable onPress={() => void handleSignOut()} style={styles.signOutButton}>
             <LogOut size={20} color={colors.muted} strokeWidth={2} />
-          </Pressable>
+          </Pressable> */}
         </View>
 
         <KeyboardAvoidingView
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
     height: 58,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    // justifyContent: 'space-between',
   },
   backButton: { width: 40, height: 40, justifyContent: 'center' },
   backButtonText: { color: colors.ink, fontSize: 38, lineHeight: 42, fontWeight: '300' },

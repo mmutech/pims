@@ -150,15 +150,18 @@ class ApprovalFlowSeeder extends Seeder
             [
                 'name' => 'Material requisition approval',
                 'document_type' => 'material_requisition',
-                'description' => 'Destination warehouse manager approval of internal material requests.',
+                'description' => 'Inventory officer or warehouse manager approval of internal material requests.',
                 'is_active' => true,
                 'stages' => [
                     [
-                        'name' => 'Warehouse manager approval',
+                        'name' => 'Inventory review & approval',
                         'approval_mode' => ApprovalMode::AnyOne->value,
                         'sla_hours' => 24,
                         'is_final' => true,
                         'assignments' => [[
+                            'assignee_type' => ApprovalAssigneeType::Role->value,
+                            'role' => 'Inventory Officer',
+                        ], [
                             'assignee_type' => ApprovalAssigneeType::WarehouseManager->value,
                         ]],
                     ],
@@ -220,7 +223,7 @@ class ApprovalFlowSeeder extends Seeder
             );
 
             if (! $flow->wasRecentlyCreated) {
-                if ($definition['document_type'] === 'stock_adjustment') {
+                if (in_array($definition['document_type'], ['stock_adjustment', 'material_requisition'], true)) {
                     $stage = $flow->stages()->orderBy('sequence')->first();
                     $inventoryOfficerRoleId = Role::findByName('Inventory Officer')->id;
 

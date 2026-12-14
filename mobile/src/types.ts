@@ -124,6 +124,8 @@ export interface ValueLabel {
 export interface DistributionOptions {
   warehouses: WarehouseRef[];
   departments: NamedOption[];
+  default_department_id?: number | null;
+  default_department?: NamedOption | null;
   cost_centers: NamedOption[];
   projects: NamedOption[];
   priorities: ValueLabel[];
@@ -151,6 +153,10 @@ export interface RequisitionSummary {
   status: string;
   requesting_department: NamedOption | null;
   destination_warehouse: WarehouseRef | null;
+  destinations: {
+    warehouse: WarehouseRef | null;
+    allocated_quantity: string;
+  }[];
   requester: UserRef | null;
   project: NamedOption | null;
   purpose: string;
@@ -160,8 +166,33 @@ export interface RequisitionSummary {
   created_at: string | null;
   can_update: boolean;
   can_submit: boolean;
+  can_view_destination_warehouse: boolean;
+  can_assign_warehouse: boolean;
   can_reserve: boolean;
   can_cancel: boolean;
+}
+
+export interface AvailableDestinationItem {
+  material_requisition_item_id: number;
+  item_id: number;
+  item_code: string;
+  item_name: string;
+  unit: string;
+  required_quantity: string;
+  available_quantity: string;
+  is_sufficient: boolean;
+}
+
+export interface AvailableDestination {
+  warehouse_id: number;
+  code: string;
+  name: string;
+  fulfillment_status: 'full' | 'partial' | 'none';
+  already_assigned: boolean;
+  matched_items_count: number;
+  fulfilled_items_count: number;
+  total_items_count: number;
+  items: AvailableDestinationItem[];
 }
 
 export interface RequisitionItem {
@@ -186,12 +217,14 @@ export interface RequisitionDetail extends RequisitionSummary {
   cancellation_reason: string | null;
   has_open_reservation: boolean;
   can_create_issue: boolean;
+  available_destinations: AvailableDestination[];
   items: RequisitionItem[];
   issues: {
     id: number;
     document_number: string;
     status: string;
     issue_date: string | null;
+    warehouse: WarehouseRef | null;
   }[];
 }
 
@@ -258,6 +291,10 @@ export interface IssueCreateOption {
   status: string;
   requesting_department: NamedOption | null;
   destination_warehouse: WarehouseRef | null;
+  destinations: {
+    warehouse: WarehouseRef | null;
+    allocated_quantity: string;
+  }[];
   requester: UserRef | null;
   project: NamedOption | null;
   reservation_id: number;

@@ -290,6 +290,8 @@ final class Permissions
 
     public const REQUISITION_REQUESTS_RESERVE = 'requisition.requests.reserve';
 
+    public const REQUISITION_REQUESTS_ASSIGN_WAREHOUSE = 'requisition.requests.assign_warehouse';
+
     public const REQUISITION_ISSUES_VIEW = 'requisition.issues.view';
 
     public const REQUISITION_ISSUES_CREATE = 'requisition.issues.create';
@@ -548,6 +550,7 @@ final class Permissions
                 self::REQUISITION_REQUESTS_SUBMIT,
                 self::REQUISITION_REQUESTS_CANCEL,
                 self::REQUISITION_REQUESTS_RESERVE,
+                self::REQUISITION_REQUESTS_ASSIGN_WAREHOUSE,
                 self::REQUISITION_ISSUES_VIEW,
                 self::REQUISITION_ISSUES_CREATE,
                 self::REQUISITION_ISSUES_UPDATE,

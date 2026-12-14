@@ -169,10 +169,19 @@ class Form extends Component
             return null;
         }
 
+        $warehouseId = $requisition->destination_warehouse_id;
+
+        if ($warehouseId === null) {
+            $firstReservationItemId = (int) ($items[0]['stock_reservation_item_id'] ?? 0);
+            $warehouseId = \App\Domain\Inventory\Models\StockReservationItem::query()
+                ->with('reservation')
+                ->find($firstReservationItemId)?->reservation?->warehouse_id;
+        }
+
         $data = StockIssueData::fromArray([
             ...$this->form,
             'material_requisition_id' => $this->requisitionId,
-            'warehouse_id' => $requisition->destination_warehouse_id,
+            'warehouse_id' => $warehouseId,
             'items' => $items,
         ]);
 
@@ -197,7 +206,7 @@ class Form extends Component
         return view('livewire.distribution.issues.form', [
             'users' => $this->scopedUsers(),
             'requisition' => $this->requisitionId !== null
-                ? MaterialRequisition::query()->with('destinationWarehouse')->find($this->requisitionId)
+                ? MaterialRequisition::query()->with(['destinationWarehouse', 'destinations.warehouse'])->find($this->requisitionId)
                 : null,
         ]);
     }

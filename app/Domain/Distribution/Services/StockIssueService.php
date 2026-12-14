@@ -46,8 +46,11 @@ class StockIssueService
             throw new DomainException('Stock can only be issued against an approved requisition.');
         }
 
-        if ($requisition->destination_warehouse_id !== $data->warehouseId) {
-            throw new DomainException('The issue warehouse must match the requisition destination warehouse.');
+        $matchesSingle = (int) $requisition->destination_warehouse_id === (int) $data->warehouseId;
+        $matchesMulti = $requisition->destinations()->where('warehouse_id', $data->warehouseId)->exists();
+
+        if (! $matchesSingle && ! $matchesMulti) {
+            throw new DomainException('The issue warehouse must match an assigned requisition destination warehouse.');
         }
 
         if ($data->items === []) {

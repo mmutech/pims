@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LogOut, Search } from 'lucide-react-native';
 import { useAuth } from '../auth/AuthProvider';
+import { BackButton } from './BackButton';
 import { FilterButton, Message, StatusPill } from './CountUi';
 import { route } from './DistributionUi';
 import type { DocumentList } from '../types';
@@ -161,20 +162,15 @@ export function DocumentsList<T extends { id: number }>({
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={[styles.page, { paddingHorizontal: horizontalPadding }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <BackButton onPress={() => router.back()} />
+          <Text style={styles.eyebrow}>{eyebrow}</Text>
+        </View>
         <View style={styles.listHeader}>
           <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>{eyebrow}</Text>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.subtitle}>{subtitle}</Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-            onPress={() => void handleSignOut()}
-            style={styles.avatar}
-          >
-            <LogOut size={20} color={colors.red} strokeWidth={2.2} />
-          </Pressable>
         </View>
 
         <View style={styles.summaryCard}>
@@ -330,10 +326,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 18,
     paddingBottom: 14,
   },
-  headerCopy: { flex: 1, paddingRight: 12 },
+  headerCopy: { flex: 1, paddingRight: 12, paddingLeft: 8 },
   eyebrow: { color: colors.navy, fontWeight: '800', fontSize: 11, letterSpacing: 1.5 },
   title: { color: colors.ink, fontSize: 24, fontWeight: '800', marginTop: 6 },
   subtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },

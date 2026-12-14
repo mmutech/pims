@@ -189,6 +189,7 @@ Permission groups: `requisition.requests.*`, `requisition.issues.*`, `distributi
 | `requisition.requests.submit` | | | | | Y | Y | Y | Y | | |
 | `requisition.requests.cancel` | | | | | Y | Y | Y | Y | | |
 | `requisition.requests.reserve` | | | | | Y | | | Y | | |
+| `requisition.requests.assign_warehouse` | | | | | Y | | | | | |
 | `requisition.issues.view` | Y | Y | Y | Y | Y | Y | Y | Y | Y | Y |
 | `requisition.issues.create` | | | | | Y | | | Y | | |
 | `requisition.issues.update` | | | | | Y | | | Y | | |
@@ -327,7 +328,7 @@ Read scope is enforced by policies; write scope is enforced by policies **and** 
 | 3 | `procurement.requisitions.view/create/update/delete/submit`, `procurement.rfqs.*`, `procurement.quotations.*`, `procurement.orders.view/create/update/approve/cancel`, `procurement.orders.amend` |
 | 4 (implemented) | `receiving.sra.view/create/update/delete/submit/cancel/verify`, `receiving.inspections.view/start/record`, `receiving.grn.view/create/post/cancel/reverse`, `receiving.returns.view/create/update/delete/post/cancel` |
 | 5 (implemented) | `inventory.balances.view`, `inventory.ledger.view`, `inventory.transactions.view` (posting, reservation, valuation and reconciliation operations are service/job-internal); planned UI permissions: `inventory.post`, `inventory.reverse`, `inventory.reservations.manage`, `inventory.valuation.view` |
-| 6 (implemented) | `requisition.requests.view/create/update/delete/submit/cancel/reserve`, `requisition.issues.view/create/update/delete/post/reverse/cancel/acknowledge`, `distribution.transfers.view/create/update/delete/submit/cancel/dispatch/receive/resolve`, `distribution.returns.view/create/update/delete/assess/post/cancel`, `distribution.project_consumption.view` |
+| 6 (implemented) | `requisition.requests.view/create/update/delete/submit/cancel/reserve/assign_warehouse`, `requisition.issues.view/create/update/delete/post/reverse/cancel/acknowledge`, `distribution.transfers.view/create/update/delete/submit/cancel/dispatch/receive/resolve`, `distribution.returns.view/create/update/delete/assess/post/cancel`, `distribution.project_consumption.view` |
 | 7 (implemented) | `inventory.adjustments.view/create/update/delete/submit/post/reverse/cancel`, `stocktaking.counts.view/create/update/delete/start/count/recount/analyse/adjust/complete/cancel`, `stocktaking.reconciliations.view/prepare/approve/post`, `stocktaking.reconcile` |
 | 8 (implemented) | `reports.inventory.view/export`, `reports.procurement.view/export`, `reports.warehouse.view/export`, `reports.project.view/export`, `reports.audit.view/export` |
 | 9 | `integration.connections.manage`, `integration.outbox.view/retry`, `system.maintenance.manage` |

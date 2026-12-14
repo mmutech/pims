@@ -229,7 +229,7 @@ export default function ApprovalsScreen() {
               <ActivityIndicator size="small" color={colors.navy} />
               <Text style={styles.loadingMoreText}>Loading more approvals…</Text>
             </View>
-          ) : null
+          ) : undefined
         }
       />
     </SafeAreaView>

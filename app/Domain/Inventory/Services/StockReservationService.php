@@ -42,6 +42,7 @@ class StockReservationService
             $existing = StockReservation::query()
                 ->where('source_type', $data->source->getMorphClass())
                 ->where('source_id', $data->source->getKey())
+                ->where('warehouse_id', $data->warehouseId)
                 ->open()
                 ->lockForUpdate()
                 ->first();

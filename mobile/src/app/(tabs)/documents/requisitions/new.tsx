@@ -18,6 +18,7 @@ import { Message } from '../../../../components/CountUi';
 import {
   ActionButton,
   ChoiceChips,
+  DatePickerField,
   DetailTopBar,
   EmptyState,
   TextField,
@@ -44,7 +45,6 @@ export default function NewRequisitionScreen() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [departmentId, setDepartmentId] = useState<string | null>(null);
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
   const [priority, setPriority] = useState<string | null>('normal');
   const [requiredBy, setRequiredBy] = useState('');
   const [purpose, setPurpose] = useState('');
@@ -61,10 +61,11 @@ export default function NewRequisitionScreen() {
         if (!active) return;
         setOptions(result);
         setDepartmentId(
-          result.departments[0] ? String(result.departments[0].id) : null,
-        );
-        setWarehouseId(
-          result.warehouses[0] ? String(result.warehouses[0].id) : null,
+          result.default_department_id
+            ? String(result.default_department_id)
+            : result.departments[0]
+              ? String(result.departments[0].id)
+              : null,
         );
       } catch (error) {
         if (active) setMessage(errorMessage(error));
@@ -95,8 +96,8 @@ export default function NewRequisitionScreen() {
   const submit = async () => {
     if (!token) return;
 
-    if (!departmentId || !warehouseId) {
-      setMessage('Choose the requesting department and destination warehouse.');
+    if (!departmentId) {
+      setMessage('Choose the requesting department.');
       return;
     }
     if (purpose.trim() === '') {
@@ -117,7 +118,6 @@ export default function NewRequisitionScreen() {
     try {
       const created = await createRequisition(token, {
         requesting_department_id: Number(departmentId),
-        destination_warehouse_id: Number(warehouseId),
         purpose: purpose.trim(),
         priority: priority ?? 'normal',
         ...(requiredBy.trim() !== '' ? { required_by: requiredBy.trim() } : {}),
@@ -172,7 +172,7 @@ export default function NewRequisitionScreen() {
             {options === null ? (
               <EmptyState
                 title="Options unavailable"
-                copy="The requisition form could not load departments and warehouses."
+                copy="The requisition form could not load departments."
               />
             ) : (
               <>
@@ -180,24 +180,25 @@ export default function NewRequisitionScreen() {
                   <Text style={styles.sectionTitle}>Request details</Text>
 
                   <Text style={styles.fieldLabel}>Requesting department</Text>
-                  <ChoiceChips
-                    options={options.departments.map((department) => ({
-                      value: String(department.id),
-                      label: department.name,
-                    }))}
-                    value={departmentId}
-                    onChange={setDepartmentId}
-                  />
-
-                  <Text style={styles.fieldLabel}>Destination warehouse</Text>
-                  <ChoiceChips
-                    options={options.warehouses.map((warehouse) => ({
-                      value: String(warehouse.id),
-                      label: warehouse.name,
-                    }))}
-                    value={warehouseId}
-                    onChange={setWarehouseId}
-                  />
+                  {options.default_department ? (
+                    <View style={styles.detectedDepartmentBox}>
+                      <Text style={styles.detectedDepartmentName}>
+                        {options.default_department.name}
+                      </Text>
+                      <Text style={styles.detectedDepartmentHint}>
+                        Auto-detected from your profile
+                      </Text>
+                    </View>
+                  ) : (
+                    <ChoiceChips
+                      options={options.departments.map((department) => ({
+                        value: String(department.id),
+                        label: department.name,
+                      }))}
+                      value={departmentId}
+                      onChange={setDepartmentId}
+                    />
+                  )}
 
                   <Text style={styles.fieldLabel}>Priority</Text>
                   <ChoiceChips
@@ -206,12 +207,11 @@ export default function NewRequisitionScreen() {
                     onChange={setPriority}
                   />
 
-                  <TextField
+                  <DatePickerField
                     label="Required by"
-                    placeholder="YYYY-MM-DD"
                     value={requiredBy}
-                    onChangeText={setRequiredBy}
-                    autoCapitalize="none"
+                    onChange={setRequiredBy}
+                    placeholder="Choose required date"
                   />
 
                   <TextField
@@ -358,4 +358,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.redSoft,
   },
   lineName: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 8 },
+  detectedDepartmentBox: {
+    backgroundColor: colors.background,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+  },
+  detectedDepartmentName: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  detectedDepartmentHint: { color: colors.muted, fontSize: 11, marginTop: 2 },
 });

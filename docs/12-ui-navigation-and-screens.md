@@ -337,8 +337,9 @@ The sidebar shows a **Distribution** group — Material Requisitions, Stock Issu
 ### 4D.1 Material Requisitions (`/distribution/requisitions`)
 
 - Index: debounced search over number, purpose, and department; columns for number, department, project, destination warehouse, required-by, line count, status, and row actions (view, edit while draft/returned, delete while draft).
-- Form: requesting department, cost centre/project, destination warehouse, purpose, required-by, priority, and repeatable line rows (item, UoM, requested quantity, notes). Duplicate items are rejected.
-- Show: header summary; approval panel with an **Open approval** link; line table with requested, approved, reserved, issued, and outstanding quantities; **Save approved quantities** for approvers (partial approval); open-backorder table; stock-issue list; actions to submit, reserve stock, issue stock, edit, and cancel.
+- Form: requesting department (auto-detected from the requester and shown read-only), cost centre/project, purpose, required-by date picker, priority, and repeatable line rows (item, UoM, requested quantity, notes). Duplicate items are rejected. No destination warehouse is selected at this stage.
+- Show: header summary; approval panel with an **Open approval** link; line table with requested, approved, reserved, issued, and outstanding quantities; **Save approved quantities** for approvers (partial approval); open-backorder table; aggregated destination allocations; stock-issue list; actions to submit, reserve stock, issue stock, edit, and cancel.
+- **Assign destinations & create issues** is shown to users holding `requisition.requests.assign_warehouse` after approval. It lists accessible warehouses with live availability, lets the officer tick one or more destinations and key the quantity each provides per line, then reserves that stock at every destination and auto-creates one draft stock issue per destination for the requester.
 - **Reserve stock** allocates available stock across warehouse balances; quantities that cannot be covered become open backorders. Cancellation releases open reservations and backorders after confirmation.
 - Submit sends the requisition to the `material_requisition` approval flow. Partial approval is reflected by reduced `approved_quantity` and the `partially_approved` status.
 

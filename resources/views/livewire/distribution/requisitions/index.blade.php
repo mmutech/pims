@@ -27,7 +27,9 @@
                 <flux:table.column>Number</flux:table.column>
                 <flux:table.column>Department</flux:table.column>
                 <flux:table.column>Project</flux:table.column>
-                <flux:table.column>Warehouse</flux:table.column>
+                @if ($canViewDestinationWarehouse)
+                    <flux:table.column>Warehouse</flux:table.column>
+                @endif
                 <flux:table.column>Required by</flux:table.column>
                 <flux:table.column align="end">Lines</flux:table.column>
                 <flux:table.column>Status</flux:table.column>
@@ -41,7 +43,19 @@
                         </flux:table.cell>
                         <flux:table.cell>{{ $requisition->requestingDepartment?->name ?? '—' }}</flux:table.cell>
                         <flux:table.cell>{{ $requisition->project?->name ?? '—' }}</flux:table.cell>
-                        <flux:table.cell>{{ $requisition->destinationWarehouse?->name ?? '—' }}</flux:table.cell>
+                        @if ($canViewDestinationWarehouse)
+                            @php
+                                $destinationNames = $requisition->destinations
+                                    ->pluck('warehouse.name')
+                                    ->filter()
+                                    ->unique()
+                                    ->values();
+                                $warehouseSummary = $destinationNames->isNotEmpty()
+                                    ? $destinationNames->implode(', ')
+                                    : ($requisition->destinationWarehouse?->name ?? 'Pending assignment');
+                            @endphp
+                            <flux:table.cell>{{ $warehouseSummary }}</flux:table.cell>
+                        @endif
                         <flux:table.cell>{{ $requisition->required_by?->format('d M Y') ?? '—' }}</flux:table.cell>
                         <flux:table.cell align="end">{{ $requisition->items_count }}</flux:table.cell>
                         <flux:table.cell>
@@ -74,7 +88,7 @@
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="8" class="py-10 text-center text-zinc-500 dark:text-zinc-400">
+                        <flux:table.cell :colspan="$canViewDestinationWarehouse ? 8 : 7" class="py-10 text-center text-zinc-500 dark:text-zinc-400">
                             No material requisitions match your filters.
                         </flux:table.cell>
                     </flux:table.row>

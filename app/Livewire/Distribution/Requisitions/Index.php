@@ -50,7 +50,7 @@ class Index extends Component
     public function render()
     {
         $requisitions = MaterialRequisition::query()
-            ->with(['requestingDepartment', 'destinationWarehouse', 'requester', 'project'])
+            ->with(['requestingDepartment', 'destinationWarehouse', 'destinations.warehouse', 'requester', 'project'])
             ->withCount('items')
             ->visibleTo(auth()->user())
             ->search($this->search)
@@ -64,6 +64,7 @@ class Index extends Component
         return view('livewire.distribution.requisitions.index', [
             'requisitions' => $requisitions,
             'statusOptions' => RequisitionStatus::cases(),
+            'canViewDestinationWarehouse' => auth()->user()->can('viewDestinationWarehouse', MaterialRequisition::class),
         ]);
     }
 }

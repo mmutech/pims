@@ -143,7 +143,7 @@ class StockIssueController extends Controller
                 'document_number' => $requisition->document_number,
                 'status' => $requisition->status->value,
                 'requesting_department' => $this->departmentData($requisition->requestingDepartment),
-                'destination_warehouse' => $this->warehouseData($requisition->destinationWarehouse),
+                'destination_warehouse' => $this->warehouseData($reservation->warehouse ?? $requisition->destinationWarehouse),
                 'requester' => $this->userData($requisition->requester),
                 'project' => $this->projectData($requisition->project),
                 'reservation_id' => $reservation->id,
@@ -187,9 +187,15 @@ class StockIssueController extends Controller
         $requisition = MaterialRequisition::query()->findOrFail($validated['material_requisition_id']);
         Gate::authorize('view', $requisition);
 
+        $firstReservationItemId = (int) ($validated['items'][0]['stock_reservation_item_id'] ?? 0);
+        $warehouseId = \App\Domain\Inventory\Models\StockReservationItem::query()
+            ->with('reservation')
+            ->find($firstReservationItemId)?->reservation?->warehouse_id
+            ?? $requisition->destination_warehouse_id;
+
         $data = StockIssueData::fromArray([
             'material_requisition_id' => $requisition->id,
-            'warehouse_id' => $requisition->destination_warehouse_id,
+            'warehouse_id' => $warehouseId,
             'issued_to' => $requisition->requested_by,
             'issued_by' => $request->user()->id,
             'issue_date' => $validated['issue_date'] ?? null,

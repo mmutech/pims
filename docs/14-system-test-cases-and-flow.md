@@ -118,7 +118,7 @@ flowchart TD
    - A retry with the same idempotency key returns the existing posting rather than duplicating stock. Corrections use compensating reversal entries; posted ledger rows are not edited.
 
 8. **Reserve and issue stock**
-   - A material requisition records the requesting department/project, destination warehouse, purpose, and item quantities. Its approval flow may approve the request fully or partially.
+   - A material requisition records the requesting department/project, purpose, required-by date, and item quantities; the department is auto-detected from the requester. Its approval flow may approve the request fully or partially. After approval an inventory officer assigns one or more destination warehouses with per-item quantities; each destination reserves stock and auto-creates a draft stock issue.
    - Warehouse staff reserve available stock. Any shortage remains visible as a backorder; reservations reduce available quantity without changing on-hand quantity.
    - A Store Issue Voucher can consume only the reservation. Posting decreases on-hand and reserved quantities. The recipient acknowledges the issue before it is closed.
 

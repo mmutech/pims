@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, Search, Warehouse } from 'lucide-react-native';
 import { useAuth } from '../../../auth/AuthProvider';
+import { BackButton } from '../../../components/BackButton';
 import { FilterButton, Message, StatusPill } from '../../../components/CountUi';
 import { getCounts } from '../../../api';
 import type { CountSummary } from '../../../types';
@@ -140,7 +141,7 @@ export default function CountsScreen() {
         {...tabSwipe.panHandlers}
       >
         <View style={styles.listHeader}>
-          <View>
+          <View style={styles.headerCopy}>
             <Text style={styles.eyebrow}>INVENTORY</Text>
             <Text style={styles.greeting}>Stock counts</Text>
             <Text style={styles.headerSubtitle}>
@@ -346,6 +347,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   eyebrow: { color: colors.navy, fontWeight: '800', fontSize: 10, letterSpacing: 1.5 },
+  headerCopy: { flex: 1, paddingLeft: 8 },
   greeting: { color: colors.ink, fontSize: 26, fontWeight: '800', marginTop: 6 },
   headerSubtitle: { color: colors.muted, fontSize: 13, marginTop: 4 },
   avatarText: { color: colors.navy, fontSize: 17, fontWeight: '800' },

@@ -26,10 +26,10 @@ export default function ReturnsScreen() {
       summarySubtitle="Assessments, dispositions and restocking"
       filters={FILTERS}
       fetchPage={getReturns}
-      create={{
-        label: 'New material return',
-        href: '/documents/returns/new',
-      }}
+      // create={{
+      //   label: 'New material return',
+      //   href: '/documents/returns/new',
+      // }}
       emptyTitle="No material returns yet"
       emptyCopy="Returns are raised against posted stock issues."
       card={(item) => ({

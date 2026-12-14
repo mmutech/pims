@@ -33,7 +33,7 @@ export default function LoginScreen() {
     setMessage('');
     try {
       await signIn(email.trim(), password);
-      router.replace('/counts');
+      router.replace('/(tabs)');
     } catch (error) {
       setMessage(errorMessage(error));
     } finally {

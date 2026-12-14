@@ -40,40 +40,38 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.eyebrow}>PIMS  /  WORKSPACE</Text>
-            <Text style={styles.greeting}>
-              Welcome{firstName ? `, ${firstName}` : ' back'}
-            </Text>
-            <Text style={styles.subtitle}>
-              Your tools for managing daily operations.
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open profile"
-            onPress={() => router.push('/profile')}
-            style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}
-          >
-            <UserRound size={20} color={colors.navy} strokeWidth={2} />
-          </Pressable>
-        </View>
-
-        <View style={styles.hero}>
-          <View style={styles.heroTop}>
-            <View style={styles.heroIcon}>
-              <PackageCheck size={23} color="#FFFFFF" strokeWidth={2} />
-            </View>
-            <Text style={styles.heroEyebrow}>OPERATIONS HUB</Text>
-          </View>
-          <Text style={styles.heroTitle}>Everything you need, in one place.</Text>
-          <Text style={styles.heroCopy}>
-            Keep inventory work, documents, and your account close at hand.
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.eyebrow}>PIMS  /  WORKSPACE</Text>
+          <Text style={styles.greeting}>
+            Welcome{firstName ? `, ${firstName}` : ' back'}
+          </Text>
+          <Text style={styles.subtitle}>
+            Your tools for managing daily operations.
           </Text>
         </View>
-
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open profile"
+          onPress={() => router.push('/profile')}
+          style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}
+        >
+          <UserRound size={20} color={colors.navy} strokeWidth={2} />
+        </Pressable>
+      </View>
+      <View style={styles.hero}>
+        <View style={styles.heroTop}>
+          <View style={styles.heroIcon}>
+            <PackageCheck size={23} color="#FFFFFF" strokeWidth={2} />
+          </View>
+          <Text style={styles.heroEyebrow}>OPERATIONS HUB</Text>
+        </View>
+        <Text style={styles.heroTitle}>Everything you need, in one place.</Text>
+        <Text style={styles.heroCopy}>
+          Keep inventory work, documents, and your account close at hand.
+        </Text>
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.sectionHeading}>
           <Text style={styles.sectionTitle}>Quick access</Text>
           <Text style={styles.sectionCaption}>Jump back into your work</Text>
@@ -81,8 +79,8 @@ export default function HomeScreen() {
         <View style={styles.quickAccess}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Open stock counts"
-            onPress={() => router.push('/counts')}
+            accessibilityLabel="Open documents"
+            onPress={() => router.push('/documents')}
             style={({ pressed }) => [
               styles.quickCard,
               { width: quickCardWidth },
@@ -90,13 +88,13 @@ export default function HomeScreen() {
             ]}
           >
             <View style={styles.quickCardTop}>
-              <View style={[styles.quickIcon, styles.stockIcon]}>
-                <PackageCheck size={20} color={colors.navy} strokeWidth={2} />
+              <View style={[styles.quickIcon, styles.documentIcon]}>
+                <FileText size={20} color={colors.green} strokeWidth={2} />
               </View>
-              <ArrowUpRight size={17} color={colors.navy} />
+              <ArrowUpRight size={17} color={colors.green} />
             </View>
-            <Text style={styles.quickTitle}>Stock count</Text>
-            <Text style={styles.quickCopy}>Assigned physical counts</Text>
+            <Text style={styles.quickTitle}>Documents</Text>
+            <Text style={styles.quickCopy}>Requests and movements</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -119,8 +117,8 @@ export default function HomeScreen() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Open documents"
-            onPress={() => router.push('/documents')}
+            accessibilityLabel="Open stock counts"
+            onPress={() => router.push('/counts')}
             style={({ pressed }) => [
               styles.quickCard,
               { width: quickCardWidth },
@@ -128,13 +126,13 @@ export default function HomeScreen() {
             ]}
           >
             <View style={styles.quickCardTop}>
-              <View style={[styles.quickIcon, styles.documentIcon]}>
-                <FileText size={20} color={colors.green} strokeWidth={2} />
+              <View style={[styles.quickIcon, styles.stockIcon]}>
+                <PackageCheck size={20} color={colors.navy} strokeWidth={2} />
               </View>
-              <ArrowUpRight size={17} color={colors.green} />
+              <ArrowUpRight size={17} color={colors.navy} />
             </View>
-            <Text style={styles.quickTitle}>Documents</Text>
-            <Text style={styles.quickCopy}>Requests and movements</Text>
+            <Text style={styles.quickTitle}>Stock count</Text>
+            <Text style={styles.quickCopy}>Assigned physical counts</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -167,7 +165,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 760,
     alignSelf: 'center',
-    paddingHorizontal: 22,
+    paddingHorizontal: 10,
     paddingTop: 20,
     paddingBottom: 32,
   },
@@ -183,6 +181,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 24,
+    paddingHorizontal: 10,
+    paddingTop: 20,
   },
   eyebrow: {
     color: colors.navy,
@@ -190,8 +190,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1.4,
   },
-  greeting: { color: colors.ink, fontSize: 29, fontWeight: '800', marginTop: 7 },
-  subtitle: { color: colors.muted, fontSize: 13, marginTop: 5 },
+  greeting: { color: colors.ink, fontSize: 20, fontWeight: '800', marginTop: 7 },
+  subtitle: { color: colors.muted, fontSize: 11, marginTop: 5 },
   profileButton: {
     width: 44,
     height: 44,
@@ -204,14 +204,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 22,
     backgroundColor: colors.navy,
-    padding: 21,
+    paddingHorizontal: 21,
+    paddingVertical: 16,
     marginBottom: 20,
+    marginHorizontal: 10,
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   heroIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -223,18 +225,18 @@ const styles = StyleSheet.create({
     letterSpacing: 1.3,
   },
   heroTitle: {
-    maxWidth: 320,
+    maxWidth: 220,
     color: '#FFFFFF',
-    fontSize: 20,
+    fontSize: 16,
     lineHeight: 20,
     fontWeight: '800',
-    marginTop: 17,
+    marginTop: 10,
   },
   heroCopy: {
-    maxWidth: 340,
+    maxWidth: 320,
     color: '#d7e1ef',
-    fontSize: 12,
-    lineHeight: 19,
+    fontSize: 11,
+    lineHeight: 14,
     marginTop: 8,
   },
   sectionHeading: {
@@ -266,9 +268,9 @@ const styles = StyleSheet.create({
     marginBottom: 13,
   },
   quickIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },

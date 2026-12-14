@@ -27,7 +27,7 @@ import type {
 const configuredBaseUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 const baseUrl =
   configuredBaseUrl ||
-  `http://${Platform.OS === 'android' ? '192.168.0.4' : 'localhost'}:8000/api/v1`;
+  `http://${Platform.OS === 'android' ? '192.168.2.70' : 'localhost'}:8000/api/v1`;
 
 interface LoginResponse {
   token: string;
@@ -224,8 +224,7 @@ export function searchCatalogItems(
 /* Material requisitions */
 
 export interface RequisitionInput {
-  requesting_department_id: number;
-  destination_warehouse_id: number;
+  requesting_department_id?: number;
   purpose: string;
   priority: string;
   required_by?: string;
@@ -275,6 +274,29 @@ export function submitRequisition(token: string, id: number): Promise<Requisitio
   return request<RequisitionDetail>(
     `/material-requisitions/${id}/submit`,
     { method: 'POST' },
+    token,
+  );
+}
+
+export interface DestinationAllocationInput {
+  warehouse_id: number;
+  items: {
+    material_requisition_item_id: number;
+    quantity: string;
+  }[];
+}
+
+export function assignRequisitionWarehouse(
+  token: string,
+  id: number,
+  destinations: DestinationAllocationInput[],
+): Promise<RequisitionDetail> {
+  return request<RequisitionDetail>(
+    `/material-requisitions/${id}/assign-warehouse`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ destinations }),
+    },
     token,
   );
 }

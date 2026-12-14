@@ -28,6 +28,7 @@ import { Message, StatusPill } from '../../../components/CountUi';
 import { actOnApproval, getApproval } from '../../../api';
 import type { ApprovalActionType, ApprovalDetail } from '../../../types';
 import { colors } from '../../../theme';
+import { BackButton } from '../../../components/BackButton';
 
 const ACTION_LABELS: Record<ApprovalActionType, string> = {
   approve: 'Approve',
@@ -143,16 +144,7 @@ export default function ApprovalDetailScreen() {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.page}>
         <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to approvals"
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace('/approvals')
-            }
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-          >
-            <ArrowLeft size={20} color={colors.navy} strokeWidth={2.2} />
-          </Pressable>
+          <BackButton onPress={() => router.back()} />
           <View style={styles.headerCopy}>
             <Text style={styles.eyebrow}>WORKFLOW</Text>
             <Text style={styles.headerTitle}>Review approval</Text>

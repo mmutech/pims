@@ -495,11 +495,11 @@ FIFO-ready: `id`, `item_id` FK, `warehouse_id` FK, `stock_dimension_id` FK, `bat
 
 ## 8. Material requisition and issuance (Phase 6, implemented)
 
-Created by `2026_11_05_100000_create_distribution_tables.php`; check constraints enforce approved ≤ requested, issued ≤ approved, non-negative quantities, and positive issue quantities.
+Created by `2026_11_05_100000_create_distribution_tables.php`; check constraints enforce approved ≤ requested, issued ≤ approved, non-negative quantities, and positive issue quantities. `2026_12_13_000001_make_material_requisition_destination_warehouse_nullable.php` allows a requisition to be split across destinations, and `2026_12_13_000002_create_material_requisition_destinations_table.php` records the per-warehouse allocation.
 
 ### 8.1 `material_requisitions`
 
-`id`, `document_number` UQ, `requesting_department_id` FK, `cost_center_id` FK nullable, `project_id` FK nullable, `requested_by` FK users, `destination_warehouse_id` FK, `purpose` text, `required_by` date, `priority` varchar(20) default `normal`, `status` varchar(30), `approved_at`, `approved_by`, `closed_at`, `cancelled_at`, `cancellation_reason`, timestamps, softDeletes.
+`id`, `document_number` UQ, `requesting_department_id` FK, `cost_center_id` FK nullable, `project_id` FK nullable, `requested_by` FK users, `destination_warehouse_id` FK nullable (assigned by an inventory officer after approval; null when the requisition is split across multiple destinations), `purpose` text, `required_by` date, `priority` varchar(20) default `normal`, `status` varchar(30), `approved_at`, `approved_by`, `closed_at`, `cancelled_at`, `cancellation_reason`, timestamps, softDeletes.
 
 ### 8.2 `material_requisition_items`
 
@@ -520,6 +520,10 @@ Created by `2026_11_05_100000_create_distribution_tables.php`; check constraints
 ### 8.6 `material_backorders`
 
 `id`, `material_requisition_item_id` FK, `warehouse_id` FK, `outstanding_quantity` decimal(18,4), `status` (`open|fulfilled|cancelled`), `expected_date` date nullable, timestamps.
+
+### 8.7 `material_requisition_destinations`
+
+`id`, `material_requisition_id` FK CASCADE, `warehouse_id` FK RESTRICT, `material_requisition_item_id` FK CASCADE, `allocated_quantity` decimal(18,4), `assigned_by` FK users nullable, `assigned_at` timestamp nullable, timestamps. UQ (`material_requisition_id`, `warehouse_id`, `material_requisition_item_id`); index (`material_requisition_id`, `warehouse_id`). Each row is one warehouse/item split of an approved requisition; saving an allocation also reserves stock and auto-creates a draft stock issue for that warehouse.
 
 ---
 

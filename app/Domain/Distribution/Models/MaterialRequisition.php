@@ -2,6 +2,7 @@
 
 namespace App\Domain\Distribution\Models;
 
+use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Organization\Models\CostCenter;
 use App\Domain\Organization\Models\Department;
 use App\Domain\Organization\Models\Project;
@@ -15,6 +16,7 @@ use App\Enums\RequisitionStatus;
 use App\Models\User;
 use App\Support\Concerns\RecordsActivity;
 use App\Support\Decimal;
+use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -97,6 +99,11 @@ class MaterialRequisition extends Model implements Approvable
         return $this->hasMany(StockIssue::class);
     }
 
+    public function destinations(): HasMany
+    {
+        return $this->hasMany(MaterialRequisitionDestination::class)->orderBy('id');
+    }
+
     public function approvalRequests(): HasMany
     {
         return $this->hasMany(ApprovalRequest::class, 'document_id')
@@ -113,7 +120,12 @@ class MaterialRequisition extends Model implements Approvable
             $warehouseIds = $user->activeWarehouseIds();
 
             if ($warehouseIds !== []) {
-                $query->whereIn('destination_warehouse_id', $warehouseIds);
+                $query->whereIn('destination_warehouse_id', $warehouseIds)
+                    ->orWhereHas('destinations', fn (Builder $query) => $query->whereIn('warehouse_id', $warehouseIds));
+            }
+
+            if ($user->can(Permissions::REQUISITION_REQUESTS_ASSIGN_WAREHOUSE)) {
+                $query->orWhereNull('destination_warehouse_id');
             }
 
             $query->orWhere('requested_by', $user->id);
@@ -168,6 +180,17 @@ class MaterialRequisition extends Model implements Approvable
         return $this->items()
             ->where('outstanding_quantity', '>', 0)
             ->exists();
+    }
+
+    public function canAssignDestinationWarehouse(): bool
+    {
+        if (! $this->isApprovedForIssue()) {
+            return false;
+        }
+
+        return $this->items()
+            ->get()
+            ->contains(fn (MaterialRequisitionItem $item): bool => Decimal::isPositive($item->unreservedQuantity()));
     }
 
     public function approvalDocumentType(): string

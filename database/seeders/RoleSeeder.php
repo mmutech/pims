@@ -294,6 +294,7 @@ class RoleSeeder extends Seeder
                 Permissions::PROCUREMENT_ORDERS_VIEW,
                 ...$warehouseReceiving,
                 ...$distributionStore,
+                Permissions::REQUISITION_REQUESTS_ASSIGN_WAREHOUSE,
                 ...$stocktakingManager,
                 ...$reportViews,
                 Permissions::REPORTS_INVENTORY_EXPORT,

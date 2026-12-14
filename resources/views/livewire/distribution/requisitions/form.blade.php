@@ -1,5 +1,5 @@
 <div class="space-y-6">
-    <x-page-header :title="$requisitionId ? 'Edit material requisition' : 'New material requisition'" description="Request stock from a warehouse. Submission routes the document through the approval engine.">
+    <x-page-header :title="$requisitionId ? 'Edit material requisition' : 'New material requisition'" description="Request stock for a department or project. Submission routes the document for approval; an inventory officer assigns the destination warehouse afterward.">
         <x-slot name="actions">
             <flux:button variant="ghost" icon="arrow-left" :href="route('distribution.requisitions.index')" wire:navigate>All requisitions</flux:button>
         </x-slot>
@@ -12,18 +12,16 @@
             <flux:heading>Requisition details</flux:heading>
 
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <flux:select wire:model.live="form.requesting_department_id" label="Requesting department" required>
-                    <option value="">Select department</option>
-                    @foreach ($departments as $department)
-                        <option value="{{ $department->id }}">{{ $department->name }}</option>
-                    @endforeach
-                </flux:select>
-                <flux:select wire:model.live="form.destination_warehouse_id" label="Destination warehouse" required>
-                    <option value="">Select warehouse</option>
-                    @foreach ($warehouses as $warehouse)
-                        <option value="{{ $warehouse->id }}">{{ $warehouse->code }} — {{ $warehouse->name }}</option>
-                    @endforeach
-                </flux:select>
+                @if ($hasDetectedDepartment)
+                    <flux:input :value="$detectedDepartmentName" label="Requesting department" description="Auto-detected from your profile." readonly disabled />
+                @else
+                    <flux:select wire:model.live="form.requesting_department_id" label="Requesting department" required>
+                        <option value="">Select department</option>
+                        @foreach ($departments as $department)
+                            <option value="{{ $department->id }}">{{ $department->name }}</option>
+                        @endforeach
+                    </flux:select>
+                @endif
                 <flux:select wire:model="form.cost_center_id" label="Cost centre">
                     <option value="">Not specified</option>
                     @foreach ($costCenters as $costCenter)

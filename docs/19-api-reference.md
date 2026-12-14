@@ -465,13 +465,21 @@ for line entry:
 | `GET` | `/api/v1/material-requisitions/{requisition}` | Detail, items, related issues, and `can_create_issue`. |
 | `PUT` | `/api/v1/material-requisitions/{requisition}` | Replaces a draft's header and lines. |
 | `POST` | `/api/v1/material-requisitions/{requisition}/submit` | Submits for approval. |
-| `POST` | `/api/v1/material-requisitions/{requisition}/reserve` | Reserves stock for an approved requisition. |
+| `POST` | `/api/v1/material-requisitions/{requisition}/assign-warehouse` | Assigns one or more destination warehouses with per-item quantities; reserves stock and auto-creates a draft issue per destination. |
+| `POST` | `/api/v1/material-requisitions/{requisition}/reserve` | Reserves stock for an approved requisition with a single destination. |
 | `POST` | `/api/v1/material-requisitions/{requisition}/cancel` | Cancels with a required `reason`. |
 
-Create payload: `requesting_department_id`, `destination_warehouse_id`,
-`purpose`, `priority` (`low`, `normal`, `high`, `urgent`), optional `required_by`,
-`cost_center_id`, `project_id`, and `items[]` with `item_id`,
-`unit_of_measure_id`, `requested_quantity`, optional `notes`.
+Create payload: optional `requesting_department_id` (the server defaults it to the
+authenticated user's department), `purpose`, `priority` (`low`, `normal`, `high`,
+`urgent`), optional `required_by`, `cost_center_id`, `project_id`, and `items[]`
+with `item_id`, `unit_of_measure_id`, `requested_quantity`, optional `notes`.
+Destinations are not supplied at creation.
+
+Assign-destination payloads accept either `destination_warehouse_id` for the
+single-warehouse convenience flow or `destinations[]` with `warehouse_id` and
+`items[]` of `material_requisition_item_id` and `quantity`. A split across two or
+more warehouses leaves `destination_warehouse_id` null, records rows in
+`material_requisition_destinations`, and returns the created draft issues.
 
 **Stock issues**
 
@@ -489,8 +497,9 @@ Create payload: `requesting_department_id`, `destination_warehouse_id`,
 
 Create payload: `material_requisition_id`, optional `issue_date`, and `items[]`
 with `material_requisition_item_id`, `stock_reservation_item_id`, and
-`quantity`. The issue warehouse is always the requisition destination
-warehouse; the server derives it.
+`quantity`. The issue warehouse is always an assigned requisition destination
+warehouse; the server derives it. Split assignments auto-create one draft issue
+per destination.
 
 **Stock transfers**
 

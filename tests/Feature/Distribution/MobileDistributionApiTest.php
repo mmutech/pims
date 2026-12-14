@@ -2,27 +2,33 @@
 
 use App\Domain\Distribution\Models\MaterialRequisition;
 use App\Domain\Distribution\Models\StockTransfer;
+use App\Domain\Organization\Models\Department;
 use App\Models\User;
 
 it('runs the requisition, issue, acknowledgement and return flow through the mobile API', function () {
     $context = $this->makeDistributionContext(stock: '100.0000');
     $this->grantWarehouseAccess($context['requester'], $context['warehouse']);
     $requesterToken = $context['requester']->createToken('mobile')->plainTextToken;
+    $inventoryToken = $context['warehouse_manager']->createToken('mobile')->plainTextToken;
     $storeToken = $context['store_officer']->createToken('mobile')->plainTextToken;
 
     $this->withToken($requesterToken)
         ->getJson('/api/v1/material-requisitions/options')
         ->assertOk()
         ->assertJsonPath('priorities.1.value', 'normal')
+        ->assertJsonPath('default_department_id', $context['department']->id)
+        ->assertJsonPath('default_department.name', $context['department']->name)
         ->assertJsonCount(1, 'departments')
-        ->assertJsonCount(1, 'warehouses');
+        ->assertJsonCount(0, 'warehouses');
+
+    $requiredBy = now()->addWeek()->toDateString();
+    $otherDepartment = Department::factory()->create();
 
     $created = $this->withToken($requesterToken)
         ->postJson('/api/v1/material-requisitions', [
-            'requesting_department_id' => $context['department']->id,
-            'destination_warehouse_id' => $context['warehouse']->id,
+            'requesting_department_id' => $otherDepartment->id,
             'purpose' => 'Repair the feeder pillar on site.',
-            'required_by' => now()->addWeek()->toDateString(),
+            'required_by' => $requiredBy,
             'priority' => 'normal',
             'items' => [[
                 'item_id' => $context['item']->id,
@@ -33,6 +39,11 @@ it('runs the requisition, issue, acknowledgement and return flow through the mob
         ])
         ->assertCreated()
         ->assertJsonPath('status', 'draft')
+        ->assertJsonPath('required_by', $requiredBy)
+        ->assertJsonPath('requesting_department.id', $context['department']->id)
+        ->assertJsonPath('destination_warehouse', null)
+        ->assertJsonPath('can_view_destination_warehouse', false)
+        ->assertJsonPath('can_assign_warehouse', false)
         ->assertJsonPath('can_submit', true)
         ->assertJsonPath('can_update', true);
 
@@ -42,6 +53,7 @@ it('runs the requisition, issue, acknowledgement and return flow through the mob
         ->getJson('/api/v1/material-requisitions?status=draft&search='.urlencode($created->json('document_number')))
         ->assertOk()
         ->assertJsonPath('data.0.id', $requisitionId)
+        ->assertJsonPath('data.0.destination_warehouse', null)
         ->assertJsonPath('data.0.item_count', 1);
 
     $this->withToken($requesterToken)
@@ -56,44 +68,58 @@ it('runs the requisition, issue, acknowledgement and return flow through the mob
 
     $this->app['auth']->forgetGuards();
 
-    $this->withToken($storeToken)
+    $this->withToken($requesterToken)
+        ->postJson("/api/v1/material-requisitions/{$requisitionId}/assign-warehouse", [
+            'destination_warehouse_id' => $context['warehouse']->id,
+        ])
+        ->assertForbidden();
+
+    $this->app['auth']->forgetGuards();
+
+    $this->withToken($inventoryToken)
         ->getJson("/api/v1/material-requisitions/{$requisitionId}")
         ->assertOk()
         ->assertJsonPath('status', 'approved')
-        ->assertJsonPath('can_reserve', true)
+        ->assertJsonPath('can_view_destination_warehouse', true)
+        ->assertJsonPath('can_assign_warehouse', true)
+        ->assertJsonPath('can_reserve', false)
+        ->assertJsonPath('available_destinations.0.warehouse_id', $context['warehouse']->id)
+        ->assertJsonPath('available_destinations.0.fulfillment_status', 'full');
+
+    $detail = $this->withToken($inventoryToken)
+        ->postJson("/api/v1/material-requisitions/{$requisitionId}/assign-warehouse", [
+            'destination_warehouse_id' => $context['warehouse']->id,
+        ])
+        ->assertOk()
+        ->assertJsonPath('status', 'reserved')
+        ->assertJsonPath('destination_warehouse.id', $context['warehouse']->id)
+        ->assertJsonPath('has_open_reservation', true)
+        ->assertJsonPath('can_reserve', false)
+        ->assertJsonPath('can_create_issue', true);
+
+    $issueId = $detail->json('issues.0.id');
+
+    expect($issueId)->not->toBeNull();
+
+    $this->app['auth']->forgetGuards();
+
+    $this->withToken($storeToken)
+        ->getJson("/api/v1/material-requisitions/{$requisitionId}")
+        ->assertOk()
+        ->assertJsonPath('status', 'reserved')
+        ->assertJsonPath('destination_warehouse', null)
+        ->assertJsonPath('can_view_destination_warehouse', false)
+        ->assertJsonPath('can_assign_warehouse', false)
+        ->assertJsonPath('can_reserve', false)
+        ->assertJsonPath('has_open_reservation', true)
         ->assertJsonPath('items.0.outstanding_quantity', '10.0000');
 
     $this->withToken($storeToken)
-        ->postJson("/api/v1/material-requisitions/{$requisitionId}/reserve")
+        ->getJson("/api/v1/stock-issues/{$issueId}")
         ->assertOk()
-        ->assertJsonPath('status', 'reserved')
-        ->assertJsonPath('has_open_reservation', true)
-        ->assertJsonPath('can_create_issue', true);
-
-    $options = $this->withToken($storeToken)
-        ->getJson('/api/v1/stock-issues/create-options')
-        ->assertOk()
-        ->assertJsonPath('data.0.id', $requisitionId)
-        ->assertJsonPath('data.0.lines.0.outstanding_quantity', '10.0000');
-
-    $line = $options->json('data.0.lines.0');
-
-    $issue = $this->withToken($storeToken)
-        ->postJson('/api/v1/stock-issues', [
-            'material_requisition_id' => $requisitionId,
-            'issue_date' => now()->toDateString(),
-            'items' => [[
-                'material_requisition_item_id' => $line['material_requisition_item_id'],
-                'stock_reservation_item_id' => $line['stock_reservation_item_id'],
-                'quantity' => '5',
-            ]],
-        ])
-        ->assertCreated()
         ->assertJsonPath('status', 'draft')
         ->assertJsonPath('can_post', true)
-        ->assertJsonPath('items.0.quantity', '5.0000');
-
-    $issueId = $issue->json('id');
+        ->assertJsonPath('items.0.quantity', '10.0000');
 
     $this->withToken($storeToken)
         ->postJson("/api/v1/stock-issues/{$issueId}/post")
@@ -122,7 +148,7 @@ it('runs the requisition, issue, acknowledgement and return flow through the mob
     $returnLines = $this->withToken($requesterToken)
         ->getJson("/api/v1/stock-issues/{$issueId}/return-lines")
         ->assertOk()
-        ->assertJsonPath('data.0.max_returnable', '5.0000');
+        ->assertJsonPath('data.0.max_returnable', '10.0000');
 
     $returnLine = $returnLines->json('data.0');
 
@@ -176,6 +202,84 @@ it('runs the requisition, issue, acknowledgement and return flow through the mob
         ->assertOk()
         ->assertJsonPath('status', 'posted')
         ->assertJsonPath('can_cancel', false);
+});
+
+it('assigns multiple destination warehouses with per-item quantities and auto-creates a draft issue for each through the mobile API', function () {
+    $context = $this->makeDistributionContext(stock: '4.0000');
+
+    $this->receiveStock([
+        'item' => $context['item'],
+        'unit' => $context['unit'],
+        'warehouse' => $context['destination_warehouse'],
+        'dimension' => $context['destination_dimension'],
+        'actor' => $context['store_officer'],
+    ], '6.0000');
+
+    $requisition = $this->submitAndApproveRequisition(
+        $this->makeMaterialRequisition($context, '7.0000', ['destination_warehouse_id' => null]),
+        $context,
+    );
+
+    $inventoryToken = $context['warehouse_manager']->createToken('mobile')->plainTextToken;
+    $this->app['auth']->forgetGuards();
+
+    $detail = $this->withToken($inventoryToken)
+        ->getJson("/api/v1/material-requisitions/{$requisition->id}")
+        ->assertOk()
+        ->assertJsonPath('status', 'approved')
+        ->assertJsonPath('can_assign_warehouse', true)
+        ->assertJsonPath('can_reserve', false);
+
+    $availableWarehouseIds = collect($detail->json('available_destinations'))
+        ->pluck('warehouse_id')
+        ->all();
+
+    expect($availableWarehouseIds)
+        ->toContain($context['warehouse']->id)
+        ->toContain($context['destination_warehouse']->id);
+
+    $itemId = $detail->json('items.0.id');
+
+    $this->withToken($inventoryToken)
+        ->postJson("/api/v1/material-requisitions/{$requisition->id}/assign-warehouse", [
+            'destinations' => [
+                [
+                    'warehouse_id' => $context['warehouse']->id,
+                    'items' => [[
+                        'material_requisition_item_id' => $itemId,
+                        'quantity' => '3',
+                    ]],
+                ],
+                [
+                    'warehouse_id' => $context['destination_warehouse']->id,
+                    'items' => [[
+                        'material_requisition_item_id' => $itemId,
+                        'quantity' => '4',
+                    ]],
+                ],
+            ],
+        ])
+        ->assertOk()
+        ->assertJsonPath('status', 'reserved')
+        ->assertJsonPath('destination_warehouse', null)
+        ->assertJsonPath('has_open_reservation', true)
+        ->assertJsonCount(2, 'destinations')
+        ->assertJsonCount(2, 'issues')
+        ->assertJsonPath('items.0.reserved_quantity', '7.0000');
+
+    $requisition->refresh()->load(['items', 'destinations', 'issues']);
+
+    $destinationWarehouseIds = $requisition->destinations->pluck('warehouse_id')->sort()->values()->all();
+    $issueWarehouseIds = $requisition->issues->pluck('warehouse_id')->sort()->values()->all();
+
+    expect($requisition->destination_warehouse_id)->toBeNull()
+        ->and($destinationWarehouseIds)->toBe([
+            $context['warehouse']->id,
+            $context['destination_warehouse']->id,
+        ])
+        ->and($issueWarehouseIds)->toBe($destinationWarehouseIds)
+        ->and($requisition->issues->every(fn ($issue): bool => $issue->status->value === 'draft'))->toBeTrue()
+        ->and($requisition->items->first()->reserved_quantity)->toBe('7.0000');
 });
 
 it('runs the stock transfer dispatch, receipt and discrepancy flow through the mobile API', function () {

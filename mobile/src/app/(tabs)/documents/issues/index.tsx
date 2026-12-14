@@ -26,10 +26,10 @@ export default function IssuesScreen() {
       summarySubtitle="Drafts, posted issues and acknowledgements"
       filters={FILTERS}
       fetchPage={getIssues}
-      create={{
-        label: 'New stock issue',
-        href: '/documents/issues/new',
-      }}
+      // create={{
+      //   label: 'New stock issue',
+      //   href: '/documents/issues/new',
+      // }}
       emptyTitle="No stock issues yet"
       emptyCopy="Issues are raised from approved requisitions with reserved stock."
       card={(issue) => ({

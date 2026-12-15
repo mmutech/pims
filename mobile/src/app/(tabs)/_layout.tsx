@@ -11,11 +11,11 @@ export default function TabLayout() {
           md={{ default: 'home', selected: 'home_filled' }}
         />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="counts">
-        <NativeTabs.Trigger.Label>Stock Count</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="documents">
+        <NativeTabs.Trigger.Label>Distribution</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          sf={{ default: 'shippingbox', selected: 'shippingbox.fill' }}
-          md={{ default: 'inventory_2', selected: 'inventory_2' }}
+          sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }}
+          md={{ default: 'description', selected: 'description' }}
         />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="approvals">
@@ -25,11 +25,11 @@ export default function TabLayout() {
           md={{ default: 'fact_check', selected: 'fact_check' }}
         />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="documents">
-        <NativeTabs.Trigger.Label>Documents</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="counts">
+        <NativeTabs.Trigger.Label>Stock Count</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          sf={{ default: 'doc.text', selected: 'doc.text.fill' }}
-          md={{ default: 'description', selected: 'description' }}
+          sf={{ default: 'shippingbox', selected: 'shippingbox.fill' }}
+          md={{ default: 'inventory_2', selected: 'inventory_2' }}
         />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">

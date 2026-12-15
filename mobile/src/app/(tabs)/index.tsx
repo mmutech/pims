@@ -93,7 +93,7 @@ export default function HomeScreen() {
               </View>
               <ArrowUpRight size={17} color={colors.green} />
             </View>
-            <Text style={styles.quickTitle}>Documents</Text>
+            <Text style={styles.quickTitle}>Distribution</Text>
             <Text style={styles.quickCopy}>Requests and movements</Text>
           </Pressable>
           <Pressable

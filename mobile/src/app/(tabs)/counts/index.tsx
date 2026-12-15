@@ -140,9 +140,6 @@ export default function CountsScreen() {
         style={[styles.page, { paddingHorizontal: horizontalPadding }]}
         {...tabSwipe.panHandlers}
       >
-        <View style={styles.topBar}>
-          <BackButton fallback="/(tabs)" />
-        </View>
         <View style={styles.listHeader}>
           <View style={styles.headerCopy}>
             <Text style={styles.eyebrow}>INVENTORY</Text>

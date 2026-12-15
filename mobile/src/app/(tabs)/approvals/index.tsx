@@ -143,9 +143,6 @@ export default function ApprovalsScreen() {
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
           <View>
-            <View style={styles.topBar}>
-              <BackButton fallback="/(tabs)" />
-            </View>
             <Text style={styles.eyebrow}>WORKFLOW</Text>
             <Text style={styles.title}>Approvals</Text>
             <Text style={styles.subtitle}>

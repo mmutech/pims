@@ -16,7 +16,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, LogOut, Search } from 'lucide-react-native';
+import { ChevronLeft, Search } from 'lucide-react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { CountLine, Message, PrimaryButton, StatusPill } from '../../../components/CountUi';
 import { getCount, recordEntries, startCount } from '../../../api';
@@ -28,7 +28,7 @@ export default function CountDetailScreen() {
   const { width } = useWindowDimensions();
   const horizontalPadding = width >= 900 ? 32 : width >= 600 ? 24 : 12;
   const router = useRouter();
-  const { token, loading: authLoading, signOut } = useAuth();
+  const { token, loading: authLoading } = useAuth();
   const countId = Number(id);
   const isValidCountId = Number.isInteger(countId) && countId > 0;
   const [count, setCount] = useState<StockCount | null>(null);
@@ -92,11 +92,6 @@ export default function CountDetailScreen() {
       if (!authLoading) void loadCount();
     }, [authLoading, loadCount]),
   );
-
-  const handleSignOut = async () => {
-    await signOut();
-    router.replace('/login');
-  };
 
   const beginCount = () => {
     if (!token || !count) return;
@@ -349,9 +344,6 @@ export default function CountDetailScreen() {
             <ChevronLeft size={30} color={colors.ink} strokeWidth={2} />
           </Pressable>
           <Text style={styles.topBarTitle}>Count details</Text>
-          {/* <Pressable onPress={() => void handleSignOut()} style={styles.signOutButton}>
-            <LogOut size={20} color={colors.muted} strokeWidth={2} />
-          </Pressable> */}
         </View>
 
         <KeyboardAvoidingView

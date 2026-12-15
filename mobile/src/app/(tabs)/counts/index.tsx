@@ -140,6 +140,9 @@ export default function CountsScreen() {
         style={[styles.page, { paddingHorizontal: horizontalPadding }]}
         {...tabSwipe.panHandlers}
       >
+        <View style={styles.topBar}>
+          <BackButton fallback="/(tabs)" />
+        </View>
         <View style={styles.listHeader}>
           <View style={styles.headerCopy}>
             <Text style={styles.eyebrow}>INVENTORY</Text>
@@ -346,6 +349,7 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 16,
   },
+  topBar: { marginBottom: 8 },
   eyebrow: { color: colors.navy, fontWeight: '800', fontSize: 10, letterSpacing: 1.5 },
   headerCopy: { flex: 1, paddingLeft: 8 },
   greeting: { color: colors.ink, fontSize: 26, fontWeight: '800', marginTop: 6 },

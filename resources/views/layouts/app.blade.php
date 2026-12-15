@@ -58,9 +58,9 @@
                     </flux:sidebar.item>
                 @endcan
 
-                <flux:sidebar.item icon="bell" :href="route('notifications.index')" :current="request()->routeIs('notifications.*')" wire:navigate>
+                <!-- <flux:sidebar.item icon="bell" :href="route('notifications.index')" :current="request()->routeIs('notifications.*')" wire:navigate>
                     Notifications
-                </flux:sidebar.item>
+                </flux:sidebar.item> -->
 
                 @can('viewAny', App\Domain\Organization\Models\BusinessUnit::class || 'viewAny', App\Domain\Organization\Models\Department::class || 'viewAny', App\Domain\Organization\Models\CostCenter::class || 'viewAny', App\Domain\Organization\Models\Project::class || 'viewAny', App\Domain\Warehouse\Models\Warehouse::class)
                     <flux:sidebar.group heading="Organization" expandable :expanded="request()->routeIs('organization.*')">

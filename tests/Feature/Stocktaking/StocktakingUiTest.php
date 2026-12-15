@@ -8,6 +8,7 @@ use App\Enums\AdjustmentStatus;
 use App\Enums\AdjustmentType;
 use App\Enums\CountStatus;
 use App\Enums\CountType;
+use App\Livewire\Stocktaking\Adjustments\Form as AdjustmentForm;
 use App\Livewire\Stocktaking\Adjustments\Index as AdjustmentsIndex;
 use App\Livewire\Stocktaking\Adjustments\Show as AdjustmentShow;
 use App\Livewire\Stocktaking\Counts\Form as CountForm;
@@ -76,6 +77,23 @@ it('approves an adjustment from its detail screen and posts it when approval com
     expect($adjustment->refresh()->status)->toBe(AdjustmentStatus::Posted)
         ->and($adjustment->posted_by)->toBe($context['warehouse_manager']->id)
         ->and((string) $this->inventoryBalanceFor($context)->on_hand_quantity)->toBe('120.0000');
+});
+
+it('searches stock adjustment items by code or name and seeds unit and cost', function () {
+    $context = $this->makeStocktakingContext();
+
+    $this->actingAs($context['warehouse_manager']);
+
+    Livewire::test(AdjustmentForm::class)
+        ->assertSee('Search and select an item')
+        ->call('startSearching', 0)
+        ->set('itemSearch', $context['item']->code)
+        ->assertSee($context['item']->name)
+        ->call('chooseItem', 0, $context['item']->id)
+        ->assertSet('items.0.item_id', (string) $context['item']->id)
+        ->assertSet('items.0.unit_of_measure_id', (string) $context['item']->base_unit_of_measure_id)
+        ->assertSet('items.0.unit_cost', (string) $context['item']->standard_cost)
+        ->assertSee('Change item');
 });
 
 it('approves all assigned count adjustments from the stock count screen', function () {

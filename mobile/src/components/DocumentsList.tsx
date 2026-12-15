@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LogOut, Search } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { BackButton } from './BackButton';
 import { FilterButton, Message, StatusPill } from './CountUi';
@@ -70,7 +70,7 @@ export function DocumentsList<T extends { id: number }>({
   const compact = width < 380;
   const horizontalPadding = width >= 900 ? 32 : width >= 600 ? 24 : compact ? 12 : 20;
   const isWide = width >= 700;
-  const { token, loading, message: sessionMessage, signOut } = useAuth();
+  const { token, loading, message: sessionMessage } = useAuth();
   const [documents, setDocuments] = useState<T[]>([]);
   const [filter, setFilter] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -143,10 +143,7 @@ export function DocumentsList<T extends { id: number }>({
     setServerSearch(term);
   };
 
-  const handleSignOut = async () => {
-    await signOut();
-    router.replace('/login');
-  };
+
 
   if (loading) {
     return (
@@ -163,7 +160,7 @@ export function DocumentsList<T extends { id: number }>({
     <SafeAreaView style={styles.safeArea}>
       <View style={[styles.page, { paddingHorizontal: horizontalPadding }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <BackButton onPress={() => router.back()} />
+          <BackButton fallback="/documents" />
           <Text style={styles.eyebrow}>{eyebrow}</Text>
         </View>
         <View style={styles.listHeader}>

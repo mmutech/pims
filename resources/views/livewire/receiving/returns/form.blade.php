@@ -39,49 +39,76 @@
             </div>
         </flux:card>
 
-        <flux:card class="space-y-4">
-            <div class="flex items-center justify-between">
+        <flux:card class="space-y-5">
+            <div class="flex flex-col gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-700 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <flux:heading>Return lines</flux:heading>
-                    <flux:subheading>Posting validates that the stock is available in the selected warehouse.</flux:subheading>
+                    <div class="flex items-center gap-2">
+                        <flux:heading>Return lines</flux:heading>
+                        <flux:badge size="sm" color="zinc">{{ count($items) }} {{ Str::plural('line', count($items)) }}</flux:badge>
+                    </div>
+                    <flux:subheading>Search by item code or name. Posting validates stock in the selected warehouse.</flux:subheading>
                 </div>
                 <flux:button type="button" icon="plus" wire:click="addLine">Add line</flux:button>
             </div>
 
-            @foreach ($items as $index => $line)
-                <div class="rounded-lg border border-zinc-200 p-4 dark:border-zinc-700">
-                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <flux:select wire:model.live="items.{{ $index }}.item_id" label="Item" required>
-                            <option value="">Select item</option>
-                            @foreach ($catalogItems as $item)
-                                <option value="{{ $item->id }}">{{ $item->code }} — {{ $item->name }}</option>
-                            @endforeach
-                        </flux:select>
+            <div class="space-y-4">
+                @foreach ($items as $index => $line)
+                    @php
+                        $selected = $selectedItems[(int) ($line['item_id'] ?? 0)] ?? null;
+                    @endphp
+                    <div class="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-700 dark:bg-zinc-800/40" wire:key="supplier-return-item-{{ $index }}">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">
+                                    {{ str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT) }}
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Line {{ $index + 1 }}</p>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        @if ($selected)
+                                            <flux:badge size="sm" color="blue">{{ $selected['code'] }}</flux:badge>
+                                            @if ($selected['unit'] !== '')
+                                                <flux:badge size="sm" color="zinc">{{ $selected['unit'] }}</flux:badge>
+                                            @endif
+                                        @endif
+                                        <p class="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{{ $selected['name'] ?? 'Choose an item' }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <flux:button type="button" size="sm" variant="danger" icon="trash" wire:click="removeLine({{ $index }})">Remove</flux:button>
+                        </div>
 
-                        <flux:input wire:model="items.{{ $index }}.quantity" type="number" step="0.0001" min="0.0001" label="Quantity" required />
-                        <flux:input wire:model="items.{{ $index }}.unit_cost" type="number" step="0.000001" min="0" label="Unit cost" required />
+                        <div class="mt-4 grid gap-4 sm:grid-cols-12 sm:items-start">
+                            <div class="sm:col-span-12 lg:col-span-5">
+                                @include('livewire.partials.catalog-item-picker', [
+                                    'index' => $index,
+                                    'itemId' => $line['item_id'] ?? '',
+                                    'errorKey' => 'items.'.$index.'.item_id',
+                                ])
+                            </div>
 
-                        <flux:select wire:model="items.{{ $index }}.batch_id" label="Batch">
-                            <option value="">Not batched</option>
-                            @foreach ($batchesByItem[(int) ($line['item_id'] ?? 0)] ?? [] as $batch)
-                                <option value="{{ $batch->id }}">{{ $batch->batch_number }}</option>
-                            @endforeach
-                        </flux:select>
-                    </div>
+                            <flux:input wire:model="items.{{ $index }}.quantity" type="number" step="0.0001" min="0.0001" label="Quantity" class="sm:col-span-6 lg:col-span-2" required />
+                            <flux:input wire:model="items.{{ $index }}.unit_cost" type="number" step="0.000001" min="0" label="Unit cost" class="sm:col-span-6 lg:col-span-2" required />
 
-                    <div class="mt-3 grid gap-3 sm:grid-cols-3">
-                        <flux:input wire:model="items.{{ $index }}.serial_numbers" label="Serial numbers" placeholder="Comma separated" />
-                        <flux:select wire:model="items.{{ $index }}.condition" label="Condition">
-                            @foreach ($conditionOptions as $condition)
-                                <option value="{{ $condition->value }}">{{ $condition->label() }}</option>
-                            @endforeach
-                        </flux:select>
-                        <div class="flex items-end justify-end">
-                            <flux:button type="button" variant="danger" icon="trash" wire:click="removeLine({{ $index }})">Remove</flux:button>
+                            <flux:select wire:model="items.{{ $index }}.batch_id" label="Batch" class="sm:col-span-6 lg:col-span-3">
+                                <option value="">Not batched</option>
+                                @foreach ($batchesByItem[(int) ($line['item_id'] ?? 0)] ?? [] as $batch)
+                                    <option value="{{ $batch->id }}">{{ $batch->batch_number }}</option>
+                                @endforeach
+                            </flux:select>
+                        </div>
+
+                        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                            <flux:input wire:model="items.{{ $index }}.serial_numbers" label="Serial numbers" placeholder="Comma separated" />
+                            <flux:select wire:model="items.{{ $index }}.condition" label="Condition">
+                                @foreach ($conditionOptions as $condition)
+                                    <option value="{{ $condition->value }}">{{ $condition->label() }}</option>
+                                @endforeach
+                            </flux:select>
                         </div>
                     </div>
-                </div>
-            @endforeach
+                @endforeach
+            </div>
         </flux:card>
 
         <div class="flex justify-end gap-2">

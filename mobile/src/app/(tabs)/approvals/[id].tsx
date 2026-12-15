@@ -17,12 +17,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Check,
-  RotateCcw,
-  X,
-} from 'lucide-react-native';
+import { Check, RotateCcw, X } from 'lucide-react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Message, StatusPill } from '../../../components/CountUi';
 import { actOnApproval, getApproval } from '../../../api';

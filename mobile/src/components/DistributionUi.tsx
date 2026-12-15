@@ -10,7 +10,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import type { Href } from 'expo-router';
-import { Calendar, ChevronLeft, ChevronRight, LogOut } from 'lucide-react-native';
+import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { colors } from '../theme';
 
 /**
@@ -441,9 +441,11 @@ export function EmptyState({
 export function DetailTopBar({
   title,
   onBack,
+  onSignOut: _onSignOut,
 }: {
   title: string;
   onBack: () => void;
+  onSignOut?: () => void | Promise<void>;
 }) {
   return (
     <View style={styles.topBar}>

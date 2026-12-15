@@ -4,11 +4,16 @@ import { ChevronLeft } from 'lucide-react-native';
 import { colors } from '../theme';
 
 interface BackButtonProps {
-  fallback: Href;
+  fallback?: Href;
+  onPress?: () => void;
   label?: string;
 }
 
-export function BackButton({ fallback, label = 'Go back' }: BackButtonProps) {
+export function BackButton({
+  fallback = '/(tabs)',
+  onPress,
+  label = 'Go back',
+}: BackButtonProps) {
   const router = useRouter();
 
   return (
@@ -16,7 +21,7 @@ export function BackButton({ fallback, label = 'Go back' }: BackButtonProps) {
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() =>
-        router.canGoBack() ? router.back() : router.replace(fallback)
+        onPress ? onPress() : router.canGoBack() ? router.back() : router.replace(fallback)
       }
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >

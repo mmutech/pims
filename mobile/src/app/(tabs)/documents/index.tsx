@@ -131,6 +131,9 @@ export default function DocumentsHomeScreen() {
           { paddingHorizontal: horizontalPadding },
         ]}
       >
+        <View style={styles.topBar}>
+          <BackButton fallback="/(tabs)" />
+        </View>
         <Text style={styles.eyebrow}>PIMS</Text>
         <Text style={styles.title}>Distributions</Text>
         <Text style={styles.subtitle}>

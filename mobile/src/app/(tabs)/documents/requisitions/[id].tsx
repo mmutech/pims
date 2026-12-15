@@ -44,7 +44,7 @@ export default function RequisitionDetailScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const horizontalPadding = width >= 900 ? 32 : width >= 600 ? 24 : 12;
-  const { token, loading: authLoading, signOut } = useAuth();
+  const { token, loading: authLoading } = useAuth();
   const [requisition, setRequisition] = useState<RequisitionDetail | null>(null);
   const [message, setMessage] = useState(
     isValidId ? '' : 'This requisition link is invalid.',
@@ -81,11 +81,6 @@ export default function RequisitionDetailScreen() {
       if (!authLoading) void load();
     }, [authLoading, load]),
   );
-
-  const handleSignOut = async () => {
-    await signOut();
-    router.replace('/login');
-  };
 
   const run = async (action: () => Promise<RequisitionDetail>, success: string) => {
     setBusy(true);

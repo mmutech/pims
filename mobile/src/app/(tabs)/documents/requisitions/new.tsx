@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { X } from 'lucide-react-native';
+import { Package, Trash2 } from 'lucide-react-native';
 import { useAuth } from '../../../../auth/AuthProvider';
 import { Message } from '../../../../components/CountUi';
 import {
@@ -225,53 +225,93 @@ export default function NewRequisitionScreen() {
 
                 <View style={styles.section}>
                   <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Items</Text>
-                    <Text style={styles.sectionCount}>
-                      {lines.length} line{lines.length === 1 ? '' : 's'}
-                    </Text>
+                    <View>
+                      <Text style={styles.sectionTitle}>Request items</Text>
+                      <Text style={styles.sectionHint}>
+                        Search by code or name, then set quantities below.
+                      </Text>
+                    </View>
+                    <View style={styles.countPill}>
+                      <Text style={styles.countPillText}>
+                        {lines.length} line{lines.length === 1 ? '' : 's'}
+                      </Text>
+                    </View>
                   </View>
 
-                  <ItemPicker token={token} onPick={addItem} />
+                  <ItemPicker
+                    token={token}
+                    onPick={addItem}
+                    selectedIds={lines.map((line) => line.item.id)}
+                  />
 
-                  {lines.map((line) => (
-                    <View key={line.key} style={styles.lineCard}>
-                      <View style={styles.lineHeader}>
-                        <View style={styles.itemCodeBadge}>
-                          <Text style={styles.itemCodeText}>
-                            {line.item.code}
-                          </Text>
-                        </View>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Remove ${line.item.name}`}
-                          onPress={() =>
-                            setLines((current) =>
-                              current.filter((entry) => entry.key !== line.key),
-                            )
-                          }
-                          style={styles.removeButton}
-                        >
-                          <X size={16} color={colors.red} strokeWidth={2.4} />
-                        </Pressable>
+                  <View style={styles.linesBlock}>
+                    <Text style={styles.linesLabel}>Selected lines</Text>
+                    {lines.length === 0 ? (
+                      <View style={styles.emptyLines}>
+                        <Package size={18} color={colors.muted} strokeWidth={1.8} />
+                        <Text style={styles.emptyLinesTitle}>No items added yet</Text>
+                        <Text style={styles.emptyLinesCopy}>
+                          Search above and tap Add to include an item.
+                        </Text>
                       </View>
-                      <Text style={styles.lineName}>{line.item.name}</Text>
-                      <TextField
-                        label={`Quantity${line.item.unit ? ` (${line.item.unit})` : ''}`}
-                        placeholder="0"
-                        keyboardType="decimal-pad"
-                        value={line.quantity}
-                        onChangeText={(value) =>
-                          setLines((current) =>
-                            current.map((entry) =>
-                              entry.key === line.key
-                                ? { ...entry, quantity: value }
-                                : entry,
-                            ),
-                          )
-                        }
-                      />
-                    </View>
-                  ))}
+                    ) : (
+                      lines.map((line, index) => (
+                        <View key={line.key} style={styles.lineCard}>
+                          <View style={styles.lineTop}>
+                            <View style={styles.lineIndex}>
+                              <Text style={styles.lineIndexText}>{index + 1}</Text>
+                            </View>
+                            <View style={styles.lineIdentity}>
+                              <View style={styles.lineMetaRow}>
+                                <View style={styles.itemCodeBadge}>
+                                  <Text style={styles.itemCodeText}>
+                                    {line.item.code}
+                                  </Text>
+                                </View>
+                                {line.item.unit ? (
+                                  <Text style={styles.unitMeta}>{line.item.unit}</Text>
+                                ) : null}
+                              </View>
+                              <Text style={styles.lineName}>{line.item.name}</Text>
+                            </View>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Remove ${line.item.name}`}
+                              onPress={() =>
+                                setLines((current) =>
+                                  current.filter((entry) => entry.key !== line.key),
+                                )
+                              }
+                              style={({ pressed }) => [
+                                styles.removeButton,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Trash2 size={16} color={colors.red} strokeWidth={2} />
+                            </Pressable>
+                          </View>
+
+                          <View style={styles.quantityRow}>
+                            <TextField
+                              label={`Quantity${line.item.unit ? ` (${line.item.unit})` : ''}`}
+                              placeholder="0.00"
+                              keyboardType="decimal-pad"
+                              value={line.quantity}
+                              onChangeText={(value) =>
+                                setLines((current) =>
+                                  current.map((entry) =>
+                                    entry.key === line.key
+                                      ? { ...entry, quantity: value }
+                                      : entry,
+                                  ),
+                                )
+                              }
+                            />
+                          </View>
+                        </View>
+                      ))
+                    )}
+                  </View>
                 </View>
 
                 <ActionButton
@@ -317,11 +357,19 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 12,
   },
   sectionTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' },
-  sectionCount: { color: colors.muted, fontSize: 12 },
+  sectionHint: { color: colors.muted, fontSize: 12, marginTop: 4, lineHeight: 17 },
+  countPill: {
+    backgroundColor: colors.navySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  countPillText: { color: colors.navy, fontSize: 11, fontWeight: '800' },
   fieldLabel: {
     color: colors.muted,
     fontSize: 11,
@@ -331,17 +379,49 @@ const styles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 7,
   },
+  linesBlock: { marginTop: 18 },
+  linesLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 10,
+  },
+  emptyLines: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    backgroundColor: colors.background,
+  },
+  emptyLinesTitle: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 10 },
+  emptyLinesCopy: { color: colors.muted, fontSize: 12, marginTop: 4, textAlign: 'center' },
   lineCard: {
     backgroundColor: colors.background,
-    borderRadius: 13,
+    borderRadius: 14,
     padding: 13,
-    marginTop: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  lineHeader: {
-    flexDirection: 'row',
+  lineTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  lineIndex: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.navy,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    marginTop: 2,
   },
+  lineIndexText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  lineIdentity: { flex: 1, minWidth: 0 },
+  lineMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   itemCodeBadge: {
     backgroundColor: colors.navySoft,
     paddingHorizontal: 8,
@@ -349,15 +429,18 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   itemCodeText: { color: colors.navy, fontSize: 10, fontWeight: '800' },
+  unitMeta: { color: colors.muted, fontSize: 11, fontWeight: '700' },
   removeButton: {
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: colors.redSoft,
   },
-  lineName: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 8 },
+  pressed: { opacity: 0.78 },
+  lineName: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 8, lineHeight: 20 },
+  quantityRow: { marginTop: 4 },
   detectedDepartmentBox: {
     backgroundColor: colors.background,
     borderRadius: 11,

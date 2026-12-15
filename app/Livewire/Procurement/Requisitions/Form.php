@@ -13,6 +13,7 @@ use App\Domain\Procurement\Services\PurchaseRequisitionService;
 use App\Domain\Supplier\Models\Supplier;
 use App\DTOs\Procurement\PurchaseRequisitionData;
 use App\Livewire\Concerns\HandlesDomainActions;
+use App\Livewire\Concerns\UsesCatalogItemSearch;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -21,7 +22,7 @@ use Livewire\Component;
 #[Title('Purchase Requisition')]
 class Form extends Component
 {
-    use HandlesDomainActions;
+    use HandlesDomainActions, UsesCatalogItemSearch;
 
     public ?int $requisitionId = null;
 
@@ -76,9 +77,26 @@ class Form extends Component
         $this->items = [$this->blankItem()];
     }
 
+    public function updated(string $property): void
+    {
+        if (preg_match('/^items\.(\d+)\.item_id$/', $property, $matches) !== 1) {
+            return;
+        }
+
+        $index = (int) $matches[1];
+        $this->syncItemUnit($index, (int) ($this->items[$index]['item_id'] ?? 0));
+    }
+
+    protected function afterChoosingItem(Item $item, int $index): void
+    {
+        $this->items[$index]['estimated_unit_price'] = (string) $item->standard_cost;
+    }
+
     public function addItem(): void
     {
         $this->items[] = $this->blankItem();
+        $this->searchingLine = count($this->items) - 1;
+        $this->itemSearch = '';
     }
 
     public function removeItem(int $index): void
@@ -89,6 +107,8 @@ class Form extends Component
         if ($this->items === []) {
             $this->items = [$this->blankItem()];
         }
+
+        $this->stopSearching();
     }
 
     public function save(PurchaseRequisitionService $service)
@@ -162,8 +182,9 @@ class Form extends Component
             'costCenters' => CostCenter::query()->where('is_active', true)->orderBy('name')->get(),
             'projects' => Project::query()->where('is_active', true)->orderBy('name')->get(),
             'suppliers' => Supplier::query()->approved()->orderBy('name')->get(),
-            'catalogItems' => Item::query()->where('is_active', true)->orderBy('name')->get(),
             'units' => UnitOfMeasure::query()->where('is_active', true)->orderBy('name')->get(),
+            'searchResults' => $this->catalogSearchResults(),
+            'selectedItems' => $this->selectedCatalogItems(),
         ]);
     }
 }

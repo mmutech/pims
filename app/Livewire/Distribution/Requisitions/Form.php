@@ -2,11 +2,11 @@
 
 namespace App\Livewire\Distribution\Requisitions;
 
-use App\Domain\Catalog\Models\Item;
 use App\Domain\Distribution\Models\MaterialRequisition;
 use App\Domain\Distribution\Services\MaterialRequisitionService;
 use App\DTOs\Distribution\MaterialRequisitionData;
 use App\Livewire\Concerns\HandlesDomainActions;
+use App\Livewire\Concerns\UsesCatalogItemSearch;
 use App\Livewire\Concerns\UsesDistributionOptions;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -16,7 +16,7 @@ use Livewire\Component;
 #[Title('Material Requisition')]
 class Form extends Component
 {
-    use HandlesDomainActions, UsesDistributionOptions;
+    use HandlesDomainActions, UsesCatalogItemSearch, UsesDistributionOptions;
 
     public ?int $requisitionId = null;
 
@@ -90,16 +90,14 @@ class Form extends Component
         }
 
         $index = (int) $parts[1];
-        $item = Item::query()->with('baseUnit')->find((int) ($this->items[$index]['item_id'] ?? 0));
-
-        if ($item !== null) {
-            $this->items[$index]['unit_of_measure_id'] = (string) $item->base_unit_of_measure_id;
-        }
+        $this->syncItemUnit($index, (int) ($this->items[$index]['item_id'] ?? 0));
     }
 
     public function addItem(): void
     {
         $this->items[] = $this->blankItem();
+        $this->searchingLine = count($this->items) - 1;
+        $this->itemSearch = '';
     }
 
     public function removeItem(int $index): void
@@ -111,6 +109,8 @@ class Form extends Component
         if ($this->items === []) {
             $this->items = [$this->blankItem()];
         }
+
+        $this->stopSearching();
     }
 
     public function save(MaterialRequisitionService $service)
@@ -190,8 +190,9 @@ class Form extends Component
             'departments' => $this->scopedDepartments(),
             'costCenters' => $this->scopedCostCenters(),
             'projects' => $this->scopedProjects(),
-            'catalogItems' => $this->catalogItems(),
             'units' => $this->unitOptions(),
+            'searchResults' => $this->catalogSearchResults(),
+            'selectedItems' => $this->selectedCatalogItems(),
         ]);
     }
 }

@@ -15,6 +15,8 @@ use App\Enums\ReceiptStatus;
 use App\Enums\ReturnStatus;
 use App\Enums\StockMovementType;
 use App\Enums\StockTransactionStatus;
+use App\Livewire\Receiving\Returns\Form as SupplierReturnForm;
+use Livewire\Livewire;
 
 it('records a partial delivery and posts only the delivered quantity', function () {
     $this->seedReceiving();
@@ -41,6 +43,26 @@ it('records a partial delivery and posts only the delivered quantity', function 
         ->and($context['order']->refresh()->status)->toBe(PurchaseOrderStatus::PartiallyReceived)
         ->and($this->onHand($context['item'], $context['warehouse']))->toBe('6.0000')
         ->and($sra->refresh()->status)->toBe(ReceiptStatus::Posted);
+});
+
+it('searches supplier return items by code or name and seeds unit and cost', function () {
+    $this->seedReceiving();
+
+    $context = $this->makeReceivingContext();
+    $officer = $this->receivingActor('Store Officer');
+
+    $this->actingAs($officer);
+
+    Livewire::test(SupplierReturnForm::class)
+        ->assertSee('Search and select an item')
+        ->call('startSearching', 0)
+        ->set('itemSearch', $context['item']->code)
+        ->assertSee($context['item']->name)
+        ->call('chooseItem', 0, $context['item']->id)
+        ->assertSet('items.0.item_id', (string) $context['item']->id)
+        ->assertSet('items.0.unit_of_measure_id', (string) $context['item']->base_unit_of_measure_id)
+        ->assertSet('items.0.unit_cost', (string) $context['item']->standard_cost)
+        ->assertSee('Change item');
 });
 
 it('separates accepted and rejected quantities and never stocks rejected goods', function () {

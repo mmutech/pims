@@ -14,6 +14,7 @@ use App\DTOs\Procurement\PurchaseOrderData;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\SupplierQuotationStatus;
 use App\Livewire\Concerns\HandlesDomainActions;
+use App\Livewire\Concerns\UsesCatalogItemSearch;
 use App\Support\Decimal;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Layout;
@@ -24,7 +25,7 @@ use Livewire\Component;
 #[Title('Purchase Order')]
 class Form extends Component
 {
-    use HandlesDomainActions;
+    use HandlesDomainActions, UsesCatalogItemSearch;
 
     public ?int $orderId = null;
 
@@ -99,6 +100,8 @@ class Form extends Component
 
     public function updatedFormSupplierQuotationId(): void
     {
+        $this->stopSearching();
+
         if ($this->form['supplier_quotation_id'] === '') {
             return;
         }
@@ -115,6 +118,8 @@ class Form extends Component
 
     public function updatedFormPurchaseRequisitionId(): void
     {
+        $this->stopSearching();
+
         if ($this->form['purchase_requisition_id'] === '') {
             return;
         }
@@ -130,9 +135,26 @@ class Form extends Component
         $this->form['supplier_quotation_id'] = '';
     }
 
+    public function updated(string $property): void
+    {
+        if (preg_match('/^items\.(\d+)\.item_id$/', $property, $matches) !== 1) {
+            return;
+        }
+
+        $index = (int) $matches[1];
+        $this->syncItemUnit($index, (int) ($this->items[$index]['item_id'] ?? 0));
+    }
+
+    protected function afterChoosingItem(Item $item, int $index): void
+    {
+        $this->items[$index]['unit_price'] = (string) $item->standard_cost;
+    }
+
     public function addItem(): void
     {
         $this->items[] = $this->blankItem();
+        $this->searchingLine = count($this->items) - 1;
+        $this->itemSearch = '';
     }
 
     public function removeItem(int $index): void
@@ -143,6 +165,8 @@ class Form extends Component
         if ($this->items === []) {
             $this->items = [$this->blankItem()];
         }
+
+        $this->stopSearching();
     }
 
     public function save(PurchaseOrderService $service)
@@ -284,8 +308,9 @@ class Form extends Component
         return view('livewire.procurement.orders.form', [
             'suppliers' => Supplier::query()->approved()->orderBy('name')->get(),
             'warehouses' => $this->accessibleWarehouses(),
-            'catalogItems' => Item::query()->where('is_active', true)->orderBy('name')->get(),
             'units' => UnitOfMeasure::query()->where('is_active', true)->orderBy('name')->get(),
+            'searchResults' => $this->catalogSearchResults(),
+            'selectedItems' => $this->selectedCatalogItems(),
             'requisitions' => PurchaseRequisition::query()
                 ->whereIn('status', ['approved', 'partially_approved'])
                 ->orderBy('document_number')

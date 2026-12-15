@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCircle, Search } from 'lucide-react-native';
 import { useAuth } from '../../../auth/AuthProvider';
+import { BackButton } from '../../../components/BackButton';
 import { Message, StatusPill } from '../../../components/CountUi';
 import { getApprovals } from '../../../api';
 import type { ApprovalSummary } from '../../../types';
@@ -142,6 +143,9 @@ export default function ApprovalsScreen() {
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
           <View>
+            <View style={styles.topBar}>
+              <BackButton fallback="/(tabs)" />
+            </View>
             <Text style={styles.eyebrow}>WORKFLOW</Text>
             <Text style={styles.title}>Approvals</Text>
             <Text style={styles.subtitle}>
@@ -340,6 +344,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   loadingText: { marginTop: 12, color: colors.muted, fontSize: 14 },
+  topBar: { marginBottom: 8 },
   eyebrow: { color: colors.navy, fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
   title: { color: colors.ink, fontSize: 28, fontWeight: '800', marginTop: 6 },
   subtitle: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 5 },

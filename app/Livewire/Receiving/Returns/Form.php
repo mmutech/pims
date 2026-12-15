@@ -12,6 +12,7 @@ use App\DTOs\Receiving\SupplierReturnData;
 use App\Enums\DeliveryCondition;
 use App\Enums\GoodsReceivedNoteStatus;
 use App\Livewire\Concerns\HandlesDomainActions;
+use App\Livewire\Concerns\UsesCatalogItemSearch;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -20,7 +21,7 @@ use Livewire\Component;
 #[Title('Supplier Return')]
 class Form extends Component
 {
-    use HandlesDomainActions;
+    use HandlesDomainActions, UsesCatalogItemSearch;
 
     public ?int $returnId = null;
 
@@ -77,6 +78,8 @@ class Form extends Component
 
     public function updatedFormGrnId(): void
     {
+        $this->stopSearching();
+
         $grn = GoodsReceivedNote::query()
             ->with('items.item', 'items.unitOfMeasure')
             ->find((int) $this->form['grn_id']);
@@ -109,24 +112,25 @@ class Form extends Component
 
     public function updated(string $property): void
     {
-        if (! str_ends_with($property, '.item_id')) {
+        if (preg_match('/^items\.(\d+)\.item_id$/', $property, $matches) !== 1) {
             return;
         }
 
-        $index = (int) explode('.', $property)[1];
-        $item = Item::query()->with('baseUnit')->find((int) ($this->items[$index]['item_id'] ?? 0));
+        $index = (int) $matches[1];
+        $this->syncItemUnit($index, (int) ($this->items[$index]['item_id'] ?? 0));
+    }
 
-        if ($item === null) {
-            return;
-        }
-
-        $this->items[$index]['unit_of_measure_id'] = (string) $item->base_unit_of_measure_id;
+    protected function afterChoosingItem(Item $item, int $index): void
+    {
         $this->items[$index]['unit_cost'] = (string) $item->standard_cost;
+        $this->items[$index]['batch_id'] = '';
     }
 
     public function addLine(): void
     {
         $this->items[] = $this->blankLine();
+        $this->searchingLine = count($this->items) - 1;
+        $this->itemSearch = '';
     }
 
     public function removeLine(int $index): void
@@ -138,6 +142,8 @@ class Form extends Component
         if ($this->items === []) {
             $this->items = [$this->blankLine()];
         }
+
+        $this->stopSearching();
     }
 
     public function save(SupplierReturnService $service)
@@ -197,21 +203,22 @@ class Form extends Component
 
     public function render()
     {
-        $items = Item::query()->with('baseUnit')->where('is_active', true)->orderBy('name')->get();
+        $batchItems = Item::query()->where('is_active', true)->orderBy('name')->get();
 
         return view('livewire.receiving.returns.form', [
             'suppliers' => Supplier::query()->orderBy('name')->get(),
             'warehouses' => $this->accessibleWarehouses(),
-            'catalogItems' => $items,
             'grns' => GoodsReceivedNote::query()
                 ->where('status', GoodsReceivedNoteStatus::Posted->value)
                 ->visibleTo(auth()->user())
                 ->latest('id')
                 ->get(),
-            'batchesByItem' => $items
+            'batchesByItem' => $batchItems
                 ->mapWithKeys(fn (Item $item) => [$item->id => $item->batches()->orderByDesc('id')->get()])
                 ->all(),
             'conditionOptions' => DeliveryCondition::cases(),
+            'searchResults' => $this->catalogSearchResults(),
+            'selectedItems' => $this->selectedCatalogItems(),
         ]);
     }
 

@@ -12,6 +12,7 @@ use App\DTOs\Stocktaking\StockAdjustmentItemData;
 use App\Enums\AdjustmentReason;
 use App\Enums\AdjustmentType;
 use App\Livewire\Concerns\HandlesDomainActions;
+use App\Livewire\Concerns\UsesCatalogItemSearch;
 use App\Livewire\Concerns\UsesDistributionOptions;
 use App\Support\Decimal;
 use Livewire\Attributes\Layout;
@@ -22,7 +23,7 @@ use Livewire\Component;
 #[Title('Stock Adjustment')]
 class Form extends Component
 {
-    use HandlesDomainActions, UsesDistributionOptions;
+    use HandlesDomainActions, UsesCatalogItemSearch, UsesDistributionOptions;
 
     public ?int $adjustmentId = null;
 
@@ -70,7 +71,7 @@ class Form extends Component
             'reason' => '',
         ];
 
-        $this->addItem();
+        $this->items = [$this->blankLine()];
     }
 
     public function updated(string $property): void
@@ -80,27 +81,20 @@ class Form extends Component
         }
 
         $index = (int) $matches[1];
+        $this->syncItemUnit($index, (int) ($this->items[$index]['item_id'] ?? 0));
+    }
 
-        $item = Item::query()->with('baseUnit')->find($this->items[$index]['item_id'] ?? null);
-
-        if ($item !== null) {
-            $this->items[$index]['unit_of_measure_id'] = (string) $item->base_unit_of_measure_id;
-            $this->items[$index]['unit_cost'] = (string) ($item->standard_cost ?? '0');
-        }
-
+    protected function afterChoosingItem(Item $item, int $index): void
+    {
+        $this->items[$index]['unit_cost'] = (string) ($item->standard_cost ?? '0');
         $this->items[$index]['batch_id'] = '';
     }
 
     public function addItem(): void
     {
-        $this->items[] = [
-            'item_id' => '',
-            'unit_of_measure_id' => '',
-            'quantity' => '',
-            'unit_cost' => '0',
-            'batch_id' => '',
-            'reason' => '',
-        ];
+        $this->items[] = $this->blankLine();
+        $this->searchingLine = count($this->items) - 1;
+        $this->itemSearch = '';
     }
 
     public function removeItem(int $index): void
@@ -108,6 +102,8 @@ class Form extends Component
         unset($this->items[$index]);
 
         $this->items = array_values($this->items);
+
+        $this->stopSearching();
     }
 
     public function save(StockAdjustmentService $service)
@@ -181,6 +177,21 @@ class Form extends Component
         return null;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    private function blankLine(): array
+    {
+        return [
+            'item_id' => '',
+            'unit_of_measure_id' => '',
+            'quantity' => '',
+            'unit_cost' => '0',
+            'batch_id' => '',
+            'reason' => '',
+        ];
+    }
+
     public function render()
     {
         $itemIds = collect($this->items)
@@ -203,8 +214,9 @@ class Form extends Component
 
         return view('livewire.stocktaking.adjustments.form', [
             'warehouses' => $this->accessibleWarehouses(),
-            'catalogItems' => $this->catalogItems(),
             'units' => $this->unitOptions(),
+            'searchResults' => $this->catalogSearchResults(),
+            'selectedItems' => $this->selectedCatalogItems(),
             'reasons' => AdjustmentReason::cases(),
             'types' => AdjustmentType::cases(),
             'batches' => $batches,

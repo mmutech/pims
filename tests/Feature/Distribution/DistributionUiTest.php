@@ -96,6 +96,54 @@ it('creates a material requisition without exposing destination warehouse to the
         ->and($issue?->status->value)->toBe('draft');
 });
 
+it('searches requisition items by code or name and selects results into lines', function () {
+    $context = $this->makeDistributionContext();
+
+    $this->actingAs($context['requester']);
+
+    Livewire::test(RequisitionForm::class)
+        ->assertSee('Search and select an item')
+        ->call('startSearching', 0)
+        ->set('itemSearch', $context['item']->name)
+        ->assertSee($context['item']->code)
+        ->assertSee($context['item']->name)
+        ->call('chooseItem', 0, $context['item']->id)
+        ->assertSet('items.0.item_id', (string) $context['item']->id)
+        ->assertSet('items.0.unit_of_measure_id', (string) $context['item']->base_unit_of_measure_id)
+        ->assertSee('Change item')
+        ->call('addItem')
+        ->set('itemSearch', $context['item']->code)
+        ->assertSee('Added')
+        ->set('itemSearch', 'NO-SUCH-ITEM-CODE')
+        ->assertSee('No active items match')
+        ->call('stopSearching')
+        ->assertSet('searchingLine', null);
+});
+
+it('searches stock transfer items by code or name and selects results into lines', function () {
+    $context = $this->makeDistributionContext();
+
+    $this->actingAs($context['store_officer']);
+
+    Livewire::test(TransferForm::class)
+        ->assertSee('Search and select an item')
+        ->call('startSearching', 0)
+        ->set('itemSearch', $context['item']->name)
+        ->assertSee($context['item']->code)
+        ->assertSee($context['item']->name)
+        ->call('chooseItem', 0, $context['item']->id)
+        ->assertSet('items.0.item_id', (string) $context['item']->id)
+        ->assertSet('items.0.unit_of_measure_id', (string) $context['item']->base_unit_of_measure_id)
+        ->assertSee('Change item')
+        ->call('addItem')
+        ->set('itemSearch', $context['item']->code)
+        ->assertSee('Added')
+        ->set('itemSearch', 'NO-SUCH-ITEM-CODE')
+        ->assertSee('No active items match')
+        ->call('stopSearching')
+        ->assertSet('searchingLine', null);
+});
+
 it('issues reserved stock through the issue screen and acknowledges it as the recipient', function () {
     $context = $this->makeDistributionContext();
 

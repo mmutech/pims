@@ -149,7 +149,7 @@
                 $axisTicks = [1, 0.75, 0.5, 0.25, 0];
             @endphp
 
-            <flux:card class="min-w-0 xl:col-span-2">
+            <flux:card class="min-w-0 xl:col-span-3">
                 <div class="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <flux:heading>Stock movement</flux:heading>
@@ -235,7 +235,74 @@
                 @endif
             </flux:card>
         @endif
+    </div>
 
+    <div class="grid gap-6 lg:grid-cols-2">
+        @if ($warehouseSummary->isNotEmpty())
+            <flux:card class="min-w-0">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <flux:heading>Warehouse overview</flux:heading>
+                        <flux:subheading>Locations and access for the stores you can see</flux:subheading>
+                    </div>
+                    <flux:button size="sm" variant="ghost" :href="route('warehouses.index')" wire:navigate>View all</flux:button>
+                </div>
+
+                <div class="mt-4 space-y-1">
+                    @foreach ($warehouseSummary as $warehouse)
+                        <a
+                            href="{{ route('warehouses.show', $warehouse) }}"
+                            wire:navigate
+                            class="group -mx-2 flex items-center gap-3 rounded-xl border border-transparent px-2 py-3 transition hover:border-zinc-200 hover:bg-zinc-50 dark:hover:border-white/10 dark:hover:bg-white/5"
+                        >
+                            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-50 text-navy-700 ring-1 ring-navy-100 dark:bg-navy-400/10 dark:text-navy-200 dark:ring-navy-300/15">
+                                <flux:icon name="building-storefront" variant="outline" class="size-4" />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-medium text-zinc-800 dark:text-zinc-100">{{ $warehouse->name }}</p>
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-300">{{ $warehouse->code }} · {{ $warehouse->city ?? 'No city' }}</p>
+                            </div>
+                            <div class="hidden shrink-0 items-center gap-1.5 sm:flex">
+                                <flux:badge size="sm" color="zinc">{{ $warehouse->locations_count }} locations</flux:badge>
+                                <flux:badge size="sm" color="zinc">{{ $warehouse->access_grants_count }} users</flux:badge>
+                            </div>
+                            <flux:icon name="chevron-right" variant="micro" class="size-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-zinc-500 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
+                        </a>
+                    @endforeach
+                </div>
+            </flux:card>
+        @endif
+        @if ($lowStockItems->isNotEmpty())
+            <flux:card class="min-w-0">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <flux:heading>Reorder watchlist</flux:heading>
+                        <flux:subheading>Catalog items with a reorder threshold</flux:subheading>
+                    </div>
+                    <flux:button size="sm" variant="ghost" :href="route('catalog.items.index')" wire:navigate>Open catalog</flux:button>
+                </div>
+
+                <div class="mt-4 space-y-1">
+                    @foreach ($lowStockItems as $item)
+                        <a
+                            href="{{ route('catalog.items.show', $item) }}"
+                            wire:navigate
+                            class="group -mx-2 flex items-center gap-3 rounded-xl border border-transparent px-2 py-3 transition hover:border-zinc-200 hover:bg-zinc-50 dark:hover:border-white/10 dark:hover:bg-white/5"
+                        >
+                            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-600 ring-1 ring-orange-100 dark:bg-orange-400/10 dark:text-orange-300 dark:ring-orange-300/20">
+                                <flux:icon name="cube" variant="outline" class="size-4" />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-medium text-zinc-800 dark:text-zinc-100">{{ $item->name }}</p>
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-300">{{ $item->code }} · reorder at {{ $item->reorder_level }}</p>
+                            </div>
+                            <flux:badge size="sm" color="orange">{{ $item->tracking_type->label() }}</flux:badge>
+                            <flux:icon name="chevron-right" variant="micro" class="size-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-zinc-500 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
+                        </a>
+                    @endforeach
+                </div>
+            </flux:card>
+        @endif
         @can('audit.view')
             <flux:card class="min-w-0 {{ $stockMovementChart !== null ? '' : 'xl:col-span-3' }}">
                 <div class="flex items-start justify-between gap-3">
@@ -292,74 +359,5 @@
                 @endif
             </flux:card>
         @endcan
-    </div>
-
-    <div class="grid gap-6 lg:grid-cols-2">
-        @if ($warehouseSummary->isNotEmpty())
-            <flux:card class="min-w-0">
-                <div class="flex items-center justify-between gap-3">
-                    <div>
-                        <flux:heading>Warehouse overview</flux:heading>
-                        <flux:subheading>Locations and access for the stores you can see</flux:subheading>
-                    </div>
-                    <flux:button size="sm" variant="ghost" :href="route('warehouses.index')" wire:navigate>View all</flux:button>
-                </div>
-
-                <div class="mt-4 space-y-1">
-                    @foreach ($warehouseSummary as $warehouse)
-                        <a
-                            href="{{ route('warehouses.show', $warehouse) }}"
-                            wire:navigate
-                            class="group -mx-2 flex items-center gap-3 rounded-xl border border-transparent px-2 py-3 transition hover:border-zinc-200 hover:bg-zinc-50 dark:hover:border-white/10 dark:hover:bg-white/5"
-                        >
-                            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-navy-50 text-navy-700 ring-1 ring-navy-100 dark:bg-navy-400/10 dark:text-navy-200 dark:ring-navy-300/15">
-                                <flux:icon name="building-storefront" variant="outline" class="size-4" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-zinc-800 dark:text-zinc-100">{{ $warehouse->name }}</p>
-                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-300">{{ $warehouse->code }} · {{ $warehouse->city ?? 'No city' }}</p>
-                            </div>
-                            <div class="hidden shrink-0 items-center gap-1.5 sm:flex">
-                                <flux:badge size="sm" color="zinc">{{ $warehouse->locations_count }} locations</flux:badge>
-                                <flux:badge size="sm" color="zinc">{{ $warehouse->access_grants_count }} users</flux:badge>
-                            </div>
-                            <flux:icon name="chevron-right" variant="micro" class="size-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-zinc-500 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
-                        </a>
-                    @endforeach
-                </div>
-            </flux:card>
-        @endif
-
-        @if ($lowStockItems->isNotEmpty())
-            <flux:card class="min-w-0">
-                <div class="flex items-center justify-between gap-3">
-                    <div>
-                        <flux:heading>Reorder watchlist</flux:heading>
-                        <flux:subheading>Catalog items with a reorder threshold</flux:subheading>
-                    </div>
-                    <flux:button size="sm" variant="ghost" :href="route('catalog.items.index')" wire:navigate>Open catalog</flux:button>
-                </div>
-
-                <div class="mt-4 space-y-1">
-                    @foreach ($lowStockItems as $item)
-                        <a
-                            href="{{ route('catalog.items.show', $item) }}"
-                            wire:navigate
-                            class="group -mx-2 flex items-center gap-3 rounded-xl border border-transparent px-2 py-3 transition hover:border-zinc-200 hover:bg-zinc-50 dark:hover:border-white/10 dark:hover:bg-white/5"
-                        >
-                            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-600 ring-1 ring-orange-100 dark:bg-orange-400/10 dark:text-orange-300 dark:ring-orange-300/20">
-                                <flux:icon name="cube" variant="outline" class="size-4" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-zinc-800 dark:text-zinc-100">{{ $item->name }}</p>
-                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-300">{{ $item->code }} · reorder at {{ $item->reorder_level }}</p>
-                            </div>
-                            <flux:badge size="sm" color="orange">{{ $item->tracking_type->label() }}</flux:badge>
-                            <flux:icon name="chevron-right" variant="micro" class="size-4 shrink-0 text-zinc-300 transition group-hover:translate-x-0.5 group-hover:text-zinc-500 dark:text-zinc-600 dark:group-hover:text-zinc-300" />
-                        </a>
-                    @endforeach
-                </div>
-            </flux:card>
-        @endif
     </div>
 </div>

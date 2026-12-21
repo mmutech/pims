@@ -84,7 +84,7 @@ Spreadsheet catalog uploads and import-template downloads are limited to the Sys
 | Quality Inspector | Assigned warehouses | warehouse/catalog/organization view; receiving SRA/inspection view; inspections start/record; GRN view; inventory views |
 | Project Manager | Home BU + member projects | organization projects view/update, project_members.manage; organization view; catalog view; warehouse view; dashboard |
 | Department Requester | Home department | organization departments/projects view; catalog view; warehouse view; dashboard |
-| Auditor | Global | `system.access.all`, dashboard, audit.view, all `.view` permissions |
+| Auditor | Global | `system.access.all`, dashboard, audit.view, all `.view` permissions, `workflow.act`, `workflow.override` (approve-only) |
 
 `Super Administrator` is also granted every permission explicitly so the permission matrix UI is truthful; `Gate::before` remains a safety net.
 
@@ -93,16 +93,16 @@ Spreadsheet catalog uploads and import-template downloads are limited to the Sys
 | Permission | System Admin | Executive | Procurement Manager | Procurement Officer | Warehouse Manager | Project Manager | Department Requester | Auditor |
 |------------|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | `workflow.requests.view` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `workflow.act` | ✓ | ✓ | ✓ | — | ✓ | ✓ | — | — |
+| `workflow.act` | ✓ | ✓ | ✓ | — | ✓ | ✓ | — | ✓ |
 | `workflow.delegate` | ✓ | ✓ | ✓ | — | ✓ | ✓ | — | — |
 | `workflow.escalate` | ✓ | ✓ | ✓ | — | — | — | — | — |
-| `workflow.override` | ✓ | ✓ | — | — | — | — | — | — |
+| `workflow.override` | ✓ | ✓ | — | — | — | — | — | ✓ |
 | `workflow.flows.view` | ✓ | ✓ | — | — | — | — | — | ✓ |
 | `workflow.flows.create` | ✓ | — | — | — | — | — | — | — |
 | `workflow.flows.update` | ✓ | — | — | — | — | — | — | — |
 | `workflow.flows.delete` | ✓ | — | — | — | — | — | — | — |
 
-`Super Administrator` receives every workflow permission through `Permissions::all()`. Request detail access is additionally scoped by policy to the requester, assignees, delegates, `workflow.override`, or `audit.view`. Workflow configuration is only writable by System Administrators; Executives can view flows but cannot edit them. Auditors can view flows and all requests but cannot act, delegate, escalate, or override.
+`Super Administrator` receives every workflow permission through `Permissions::all()`. Request detail access is additionally scoped by policy to the requester, assignees, delegates, `workflow.override`, or `audit.view`. Workflow configuration is only writable by System Administrators; Executives can view flows but cannot edit them. Auditors can view flows and all requests, and may approve any pending request through `workflow.override`; they cannot reject, return, delegate, escalate, or edit workflows.
 
 ### Phase 3 procurement permissions (implemented)
 

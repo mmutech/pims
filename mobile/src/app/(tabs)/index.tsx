@@ -1,4 +1,5 @@
 import { Redirect, useRouter } from 'expo-router';
+import { route } from '../../components/DistributionUi';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,10 +12,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowUpRight,
+  Bell,
   ClipboardCheck,
   FileText,
   PackageCheck,
-  UserRound,
+  PackagePlus,
 } from 'lucide-react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { colors } from '../../theme';
@@ -52,11 +54,11 @@ export default function HomeScreen() {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Open profile"
-          onPress={() => router.push('/profile')}
+          accessibilityLabel="Open notifications"
+          onPress={() => router.push(route('/notifications'))}
           style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}
         >
-          <UserRound size={20} color={colors.navy} strokeWidth={2} />
+          <Bell size={20} color={colors.navy} strokeWidth={2} />
         </Pressable>
       </View>
       <View style={styles.hero}>
@@ -68,7 +70,7 @@ export default function HomeScreen() {
         </View>
         <Text style={styles.heroTitle}>Everything you need, in one place.</Text>
         <Text style={styles.heroCopy}>
-          Keep inventory work, documents, and your account close at hand.
+          Keep approvals, operations, and your account close at hand.
         </Text>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
@@ -95,6 +97,25 @@ export default function HomeScreen() {
             </View>
             <Text style={styles.quickTitle}>Distribution</Text>
             <Text style={styles.quickCopy}>Requests and movements</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open receiving"
+            onPress={() => router.push(route('/receiving'))}
+            style={({ pressed }) => [
+              styles.quickCard,
+              { width: quickCardWidth },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.quickCardTop}>
+              <View style={[styles.quickIcon, styles.receivingIcon]}>
+                <PackagePlus size={20} color={colors.navy} strokeWidth={2} />
+              </View>
+              <ArrowUpRight size={17} color={colors.navy} />
+            </View>
+            <Text style={styles.quickTitle}>Receiving</Text>
+            <Text style={styles.quickCopy}>Deliveries and returns</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -133,25 +154,6 @@ export default function HomeScreen() {
             </View>
             <Text style={styles.quickTitle}>Stock count</Text>
             <Text style={styles.quickCopy}>Assigned physical counts</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open profile"
-            onPress={() => router.push('/profile')}
-            style={({ pressed }) => [
-              styles.quickCard,
-              { width: quickCardWidth },
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.quickCardTop}>
-              <View style={[styles.quickIcon, styles.profileIcon]}>
-                <UserRound size={20} color={colors.navy} strokeWidth={2} />
-              </View>
-              <ArrowUpRight size={17} color={colors.navy} />
-            </View>
-            <Text style={styles.quickTitle}>Profile</Text>
-            <Text style={styles.quickCopy}>Account details and sign out</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -275,9 +277,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stockIcon: { backgroundColor: colors.navySoft },
+  receivingIcon: { backgroundColor: colors.navySoft },
   approvalIcon: { backgroundColor: colors.greenSoft },
   documentIcon: { backgroundColor: colors.greenSoft },
-  profileIcon: { backgroundColor: colors.navySoft },
   quickTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' },
   quickCopy: { color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 5 },
   pressed: { opacity: 0.75 },

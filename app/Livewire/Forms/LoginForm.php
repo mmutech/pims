@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Forms;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Validate;
@@ -40,16 +42,17 @@ class LoginForm extends Form
 
         $user = Auth::user();
 
-        if ($user === null || ! $user->isActive()) {
+        if (! $user instanceof User || ! $user->isActive()) {
             Auth::logout();
-            RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'form.email' => 'This account is not active. Please contact your administrator.',
+                'form.email' => 'Your account is inactive. Contact an administrator.',
             ]);
         }
 
         $user->forceFill(['last_login_at' => now()])->save();
+
+        Session::put('last_activity_at', now()->timestamp);
 
         RateLimiter::clear($this->throttleKey());
     }

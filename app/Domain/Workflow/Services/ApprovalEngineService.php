@@ -234,6 +234,11 @@ final class ApprovalEngineService implements ApprovalEngine
                 $actionMetadata['override'] = true;
             }
 
+            $document = $request->approvable();
+            if ($document !== null && method_exists($document, 'beforeApprovalAction')) {
+                $document->beforeApprovalAction($action, $actor, $request);
+            }
+
             $this->recordAction($request, $stage, $actor, $action, $comment, $actionMetadata);
 
             if ($action === ApprovalActionType::Approve) {
@@ -384,9 +389,19 @@ final class ApprovalEngineService implements ApprovalEngine
             ->get();
 
         $statuses = [ApprovalRequestStageStatus::InProgress->value];
+        $hasOverride = $user->can(Permissions::WORKFLOW_OVERRIDE);
 
-        if ($user->can(Permissions::WORKFLOW_OVERRIDE)) {
+        if ($hasOverride) {
             $statuses[] = ApprovalRequestStageStatus::Blocked->value;
+
+            return ApprovalRequest::query()
+                ->pending()
+                ->whereHas('stages', fn ($query) => $query
+                    ->whereColumn('approval_request_stages.sequence', 'approval_requests.current_stage_sequence')
+                    ->whereIn('approval_request_stages.status', $statuses))
+                ->with(['flow', 'requester', 'stages.assignees'])
+                ->orderBy('requested_at')
+                ->get();
         }
 
         return ApprovalRequest::query()
@@ -394,29 +409,23 @@ final class ApprovalEngineService implements ApprovalEngine
             ->whereHas('stages', function ($query) use ($user, $delegations, $statuses): void {
                 $query->whereColumn('approval_request_stages.sequence', 'approval_requests.current_stage_sequence')
                     ->whereIn('approval_request_stages.status', $statuses)
-                    ->where(function ($query) use ($user, $delegations): void {
-                        $query->whereHas('assignees', function ($query) use ($user, $delegations): void {
-                            $query->where('status', ApprovalStageAssigneeStatus::Pending->value)
-                                ->where(function ($query) use ($user, $delegations): void {
-                                    $query->where('user_id', $user->id);
+                    ->whereHas('assignees', function ($query) use ($user, $delegations): void {
+                        $query->where('status', ApprovalStageAssigneeStatus::Pending->value)
+                            ->where(function ($query) use ($user, $delegations): void {
+                                $query->where('user_id', $user->id);
 
-                                    foreach ($delegations as $delegation) {
-                                        $query->orWhere(function ($query) use ($delegation): void {
-                                            $query->where('user_id', $delegation->delegator_id);
+                                foreach ($delegations as $delegation) {
+                                    $query->orWhere(function ($query) use ($delegation): void {
+                                        $query->where('user_id', $delegation->delegator_id);
 
-                                            if ($delegation->document_type !== null) {
-                                                $query->whereHas('stage.request', function ($query) use ($delegation): void {
-                                                    $query->where('document_type', $delegation->document_type);
-                                                });
-                                            }
-                                        });
-                                    }
-                                });
-                        });
-
-                        if ($user->can(Permissions::WORKFLOW_OVERRIDE)) {
-                            $query->orWhere('approval_request_stages.status', ApprovalRequestStageStatus::Blocked->value);
-                        }
+                                        if ($delegation->document_type !== null) {
+                                            $query->whereHas('stage.request', function ($query) use ($delegation): void {
+                                                $query->where('document_type', $delegation->document_type);
+                                            });
+                                        }
+                                    });
+                                }
+                            });
                     });
             })
             ->with(['flow', 'requester', 'stages.assignees'])

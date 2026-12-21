@@ -10,7 +10,11 @@
             @endcan
             @if ($canReserve)
                 @can('reserve', $requisition)
-                    <flux:button variant="primary" icon="lock-closed" wire:click="reserve" data-confirm="Reserve available stock for the approved quantities? Shortfalls become backorders.">Reserve stock</flux:button>
+                    @if ($hasOpenReservation)
+                        <flux:button variant="primary" icon="document-plus" wire:click="reserve">Create draft issues</flux:button>
+                    @else
+                        <flux:button variant="primary" icon="lock-closed" wire:click="reserve" data-confirm="Reserve available stock for the approved quantities? Shortfalls become backorders.">Reserve stock</flux:button>
+                    @endif
                 @endcan
             @endif
             @can('cancel', $requisition)
@@ -127,11 +131,13 @@
         <flux:card class="space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <flux:heading>Destination warehouse selection &amp; auto-issue</flux:heading>
-                    <flux:subheading>Select one or more warehouses and specify the quantity to provide from each. Saving reserves stock and automatically creates a draft stock issue per selected destination.</flux:subheading>
+                    <flux:heading>Issuing store selection</flux:heading>
+                    <flux:subheading>
+                        Select the store(s) that will issue the items and the quantity to provide from each. Saving automatically reserves the selected quantities from available stock; no physical stock movement occurs until the issue is posted.
+                    </flux:subheading>
                 </div>
                 @if ($requisition->destinations->isEmpty() && $requisition->destination_warehouse_id === null)
-                    <flux:badge color="amber">Awaiting warehouse selection</flux:badge>
+                    <flux:badge color="amber">Issuing store required before approval</flux:badge>
                 @endif
             </div>
 
@@ -230,7 +236,7 @@
 
                     <div class="flex justify-end">
                         <flux:button type="submit" variant="primary" icon="building-storefront">
-                            Assign destinations &amp; create issues
+                            {{ $requisition->status === App\Enums\RequisitionStatus::Submitted ? 'Save issuing store & reserve stock' : 'Assign destinations & create issues' }}
                         </flux:button>
                     </div>
                 @else

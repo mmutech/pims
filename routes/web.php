@@ -132,6 +132,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::view('profile', 'profile', ['title' => 'Profile'])
         ->name('profile');
 
+    Route::view('profile/password', 'profile.password', ['title' => 'Change password'])
+        ->name('profile.password');
+
     Route::prefix('organization')->name('organization.')->group(function (): void {
         Route::get('business-units', BusinessUnitsIndex::class)
             ->middleware('can:viewAny,'.BusinessUnit::class)

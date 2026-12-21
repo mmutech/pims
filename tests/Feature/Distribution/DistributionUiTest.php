@@ -29,7 +29,7 @@ it('renders every distribution index for a store officer', function () {
     $this->get(route('distribution.project-consumption.index'))->assertOk()->assertSee('Project Consumption');
 });
 
-it('creates a material requisition without exposing destination warehouse to the requester and lets an inventory officer assign destinations with quantities after approval', function () {
+it('creates a material requisition, lets an inventory officer select the issuing store before approval, then reserves after approval', function () {
     $context = $this->makeDistributionContext(stock: '50.0000');
 
     $this->actingAs($context['requester']);
@@ -47,26 +47,8 @@ it('creates a material requisition without exposing destination warehouse to the
         ->assertRedirect();
 
     $requisition = MaterialRequisition::query()->firstOrFail();
-
-    expect($requisition->items)->toHaveCount(1)
-        ->and($requisition->destination_warehouse_id)->toBeNull();
-
-    $this->get(route('distribution.requisitions.index'))
-        ->assertOk()
-        ->assertDontSee('Warehouse');
-
-    $this->get(route('distribution.requisitions.show', $requisition))
-        ->assertOk()
-        ->assertSee($requisition->document_number)
-        ->assertSee('UI smoke requisition for feeder maintenance.')
-        ->assertDontSee('Destination warehouse');
-
-    $requisition = $this->submitAndApproveRequisition($requisition, $context);
-
-    $this->actingAs($context['requester'])
-        ->get(route('distribution.requisitions.show', $requisition))
-        ->assertOk()
-        ->assertDontSee('Destination warehouse');
+    app(MaterialRequisitionService::class)->submit($requisition, $context['requester']);
+    $requisition->refresh();
 
     $this->actingAs($context['warehouse_manager']);
 
@@ -75,25 +57,34 @@ it('creates a material requisition without exposing destination warehouse to the
 
     Livewire::test(RequisitionShow::class, ['requisition' => $requisition])
         ->assertOk()
-        ->assertSee('Destination warehouse selection')
+        ->assertSee('Issuing store selection')
+        ->assertSee('Issuing store required before approval')
         ->assertSee($context['warehouse']->name)
-        ->assertSee('Full stock')
         ->set('selectedWarehouses.'.$warehouseId, true)
         ->set('allocationQuantities.'.$warehouseId.'.'.$requisitionItemId, '5')
         ->call('assignDestinations')
         ->assertHasNoErrors();
 
     $requisition->refresh()->load(['items', 'destinations', 'issues']);
-    $issue = $requisition->issues->first();
 
-    expect($requisition->destination_warehouse_id)->toBe($warehouseId)
+    expect($requisition->status->value)->toBe('submitted')
+        ->and($requisition->destination_warehouse_id)->toBe($warehouseId)
         ->and($requisition->destinations)->toHaveCount(1)
-        ->and($requisition->destinations->first()->warehouse_id)->toBe($warehouseId)
-        ->and($requisition->destinations->first()->allocated_quantity)->toBe('5.0000')
+        ->and($requisition->items->first()->reserved_quantity)->toBe('5.0000')
+        ->and($requisition->issues)->toHaveCount(0);
+
+    $this->approveDocument($requisition, $context['warehouse_manager']);
+
+    Livewire::test(RequisitionShow::class, ['requisition' => $requisition->refresh()])
+        ->call('reserve')
+        ->assertHasNoErrors();
+
+    $requisition->refresh()->load(['items', 'issues']);
+
+    expect($requisition->status->value)->toBe('approved')
         ->and($requisition->items->first()->reserved_quantity)->toBe('5.0000')
         ->and($requisition->issues)->toHaveCount(1)
-        ->and($issue?->warehouse_id)->toBe($warehouseId)
-        ->and($issue?->status->value)->toBe('draft');
+        ->and($requisition->issues->first()?->status->value)->toBe('draft');
 });
 
 it('searches requisition items by code or name and selects results into lines', function () {

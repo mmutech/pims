@@ -100,10 +100,21 @@ class ApprovalController extends Controller
     {
         $approval->loadMissing(['requester', 'flow', 'stages.assignees.user']);
         $stage = $approval->currentStage();
+        $user = $request->user();
         $canAct = $approval->isPending()
             && $stage !== null
-            && $request->user()->can('act', $approval);
+            && $user->can('act', $approval);
         $blocked = $stage?->status === ApprovalRequestStageStatus::Blocked;
+        $isStageApprover = $approval->isAssignedToCurrentStage($user)
+            || $approval->isDelegatedToCurrentStage($user);
+
+        $actions = $blocked || ! $isStageApprover
+            ? [ApprovalActionType::Approve->value]
+            : [
+                ApprovalActionType::Approve->value,
+                ApprovalActionType::Reject->value,
+                ApprovalActionType::Return->value,
+            ];
 
         return [
             'id' => $approval->id,
@@ -123,15 +134,7 @@ class ApprovalController extends Controller
             'currency' => $approval->metadata['currency'] ?? null,
             'stage' => $stage === null ? null : $this->stageData($stage),
             'can_act' => $canAct,
-            'available_actions' => $canAct
-                ? ($blocked
-                    ? [ApprovalActionType::Approve->value]
-                    : [
-                        ApprovalActionType::Approve->value,
-                        ApprovalActionType::Reject->value,
-                        ApprovalActionType::Return->value,
-                    ])
-                : [],
+            'available_actions' => $canAct ? $actions : [],
         ];
     }
 

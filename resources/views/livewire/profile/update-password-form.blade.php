@@ -54,7 +54,7 @@ new class extends Component
             <flux:icon name="shield-check" variant="outline" class="size-5" />
         </span>
         <div class="min-w-0">
-            <flux:heading>Update password</flux:heading>
+            <flux:heading>Change password</flux:heading>
             <flux:subheading>Choose a strong password that you do not use on other services.</flux:subheading>
         </div>
     </header>
@@ -100,7 +100,7 @@ new class extends Component
                 </span>
             </x-action-message>
 
-            <flux:button type="button" variant="primary" icon="key" wire:click="$set('showUpdateModal', true)">Update password</flux:button>
+            <flux:button type="button" variant="primary" icon="key" wire:click="$set('showUpdateModal', true)">Change password</flux:button>
         </div>
     </form>
 
@@ -113,7 +113,7 @@ new class extends Component
 
             <div class="flex flex-wrap justify-end gap-2">
                 <flux:button type="button" variant="ghost" wire:click="$set('showUpdateModal', false)">Cancel</flux:button>
-                <flux:button type="button" variant="primary" icon="key" wire:click="updatePassword">Confirm update</flux:button>
+                <flux:button type="button" variant="primary" icon="key" wire:click="updatePassword">Confirm change</flux:button>
             </div>
         </div>
     </flux:modal>

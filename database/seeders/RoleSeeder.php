@@ -404,6 +404,8 @@ class RoleSeeder extends Seeder
                 Permissions::SYSTEM_ACCESS_ALL,
                 Permissions::DASHBOARD_VIEW,
                 Permissions::AUDIT_VIEW,
+                Permissions::WORKFLOW_ACT,
+                Permissions::WORKFLOW_OVERRIDE,
                 ...$views,
                 ...$reportExports,
             ],

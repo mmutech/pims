@@ -17,7 +17,7 @@ The IMS supports a DISCO's material lifecycle: procurement planning, supplier ma
 | Quality Inspector | Records inspection findings and accepted/rejected quantities |
 | Finance Officer (future) | Consumes valuation and outbox events |
 | Executive | Read-only dashboards and reports across the organization |
-| Auditor | Read-only access to documents, ledger, approvals, and activity logs |
+| Auditor | Read-only access to documents, ledger, and activity logs; can approve any pending approval request |
 | System Administrator | Users, roles, permissions, numbering, settings, integrations |
 
 ## 2. Architectural style

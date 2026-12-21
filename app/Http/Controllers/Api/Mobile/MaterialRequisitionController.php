@@ -333,9 +333,11 @@ class MaterialRequisitionController extends Controller
             ->exists();
 
         $canAssignWarehouse = $user->can('assignWarehouse', $requisition);
+        $summary = $this->summary($requisition, $user);
 
         return [
-            ...$this->summary($requisition, $user),
+            ...$summary,
+            'can_reserve' => ($summary['can_reserve'] ?? false) && ! $hasOpenReservation,
             'cost_center' => $requisition->costCenter === null ? null : [
                 'id' => $requisition->costCenter->id,
                 'name' => $requisition->costCenter->name,

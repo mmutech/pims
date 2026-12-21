@@ -17,6 +17,17 @@ test('profile page is displayed', function () {
         ->assertSeeVolt('profile.delete-user-form');
 });
 
+test('change password page is displayed', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    $this->get('/profile/password')
+        ->assertOk()
+        ->assertSee('Change password')
+        ->assertSeeVolt('profile.update-password-form');
+});
+
 test('profile information can be updated', function () {
     $user = User::factory()->create();
 

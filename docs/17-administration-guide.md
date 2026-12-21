@@ -17,7 +17,7 @@ system settings, mail, approval workflows, and the audit trail.
 | Super Administrator | Holds every permission. Intended for the platform owner and break-glass access. Can manage system roles and settings. |
 | System Administrator | Manages users, roles, settings, sequences, approval flows, and configuration. Holds all view permissions and can act on approvals. |
 | Executive | Read-only visibility across the organization plus approvals. Useful for oversight without data-entry duties. |
-| Auditor | Read-only access to all records, the audit trail, and report exports. Cannot transact. |
+| Auditor | Read-only access to all records, the audit trail, and report exports, plus approve-only authority over pending approval requests. Cannot transact or reject/return requests. |
 
 Operational roles such as Inventory Officer, Store Officer, Procurement
 Manager, Procurement Officer, Quality Inspector, Project Manager, and
@@ -127,7 +127,7 @@ them before production use.
 | quality.inspector@jedplc.com | Quality Inspector | Quality Inspector | TW-JO-STORE (operate) |
 | project.manager@jedplc.com | Jos Metro Project Manager | Project Manager | None (project scope) |
 | requester@jedplc.com | Technical Requester | Department Requester | None |
-| auditor@jedplc.com | Internal Auditor | Auditor | Global (read-only) |
+| auditor@jedplc.com | Internal Auditor | Auditor | Global (read-only + approvals) |
 
 ## 4. Roles and permissions
 

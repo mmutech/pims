@@ -14,10 +14,12 @@ use App\Domain\Receiving\Models\StoreReceiptAdvice;
 use App\Domain\Receiving\Services\DeliveryVerificationService;
 use App\Domain\Receiving\Services\StoreReceiptAdviceService;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Warehouse\Models\UserWarehouseAccess;
 use App\Domain\Warehouse\Models\Warehouse;
 use App\DTOs\Receiving\DeliveryVerificationData;
 use App\DTOs\Receiving\StoreReceiptAdviceData;
 use App\Enums\ValuationMethod;
+use App\Enums\WarehouseAccessLevel;
 use App\Models\User;
 use Database\Seeders\DocumentSequenceSeeder;
 use Database\Seeders\PermissionSeeder;
@@ -144,6 +146,21 @@ trait BuildsReceivingFixtures
             ]),
             $actor,
         );
+    }
+
+    protected function grantWarehouseAccess(
+        User $user,
+        Warehouse $warehouse,
+        WarehouseAccessLevel $level = WarehouseAccessLevel::Operate,
+    ): UserWarehouseAccess {
+        return UserWarehouseAccess::query()->create([
+            'user_id' => $user->id,
+            'warehouse_id' => $warehouse->id,
+            'access_level' => $level,
+            'is_primary' => false,
+            'granted_by' => $user->id,
+            'granted_at' => now(),
+        ]);
     }
 
     protected function onHand(Item $item, Warehouse $warehouse): string

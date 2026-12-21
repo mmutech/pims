@@ -8,26 +8,40 @@ import type {
   CountSummary,
   DistributionOptions,
   DocumentList,
+  GoodsReceivedNoteDetail,
+  GoodsReceivedNoteSummary,
+  GrnOptions,
+  InspectionRecordInput,
+  InspectionStartInput,
   IssueCreateOption,
   IssueDetail,
   IssueReturnLine,
   IssueSummary,
   Paginated,
+  ReceiptAdviceDetail,
+  ReceiptAdviceOptions,
+  ReceiptAdviceSummary,
   RequisitionDetail,
   RequisitionSummary,
   ReturnDetail,
   ReturnOptions,
   ReturnSummary,
+  SraInput,
   StockCount,
+  SupplierReturnDetail,
+  SupplierReturnInput,
+  SupplierReturnOptions,
+  SupplierReturnSummary,
   TransferDetail,
   TransferSummary,
   User,
+  VerifyInput,
 } from './types';
 
 const configuredBaseUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 const baseUrl =
   configuredBaseUrl ||
-  `http://${Platform.OS === 'android' ? '192.168.2.70' : 'localhost'}:8000/api/v1`;
+  `http://${Platform.OS === 'android' ? '192.168.0.4' : 'localhost'}:8000/api/v1`;
 
 interface LoginResponse {
   token: string;
@@ -92,10 +106,22 @@ function getErrorMessage(body: unknown): string {
   return 'The request could not be completed.';
 }
 
-export function login(email: string, password: string): Promise<LoginResponse> {
+export interface AuthLocationPayload {
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number | null;
+  client_time?: string;
+  device_platform?: string;
+}
+
+export function login(
+  email: string,
+  password: string,
+  payload: AuthLocationPayload = {},
+): Promise<LoginResponse> {
   return request<LoginResponse>('/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, ...payload }),
   });
 }
 
@@ -103,8 +129,66 @@ export function getCurrentUser(token: string): Promise<User> {
   return request<User>('/me', {}, token);
 }
 
-export function logout(token: string): Promise<{ message: string }> {
-  return request<{ message: string }>('/logout', { method: 'DELETE' }, token);
+export function changePassword(
+  token: string,
+  currentPassword: string,
+  password: string,
+): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    '/change-password',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: currentPassword,
+        password,
+        password_confirmation: password,
+      }),
+    },
+    token,
+  );
+}
+
+export function logout(
+  token: string,
+  payload: AuthLocationPayload = {},
+): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    '/logout',
+    { method: 'DELETE', body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export function registerPushToken(
+  token: string,
+  expoPushToken: string,
+  devicePlatform: string,
+): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    '/push-tokens',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        expo_push_token: expoPushToken,
+        device_platform: devicePlatform,
+      }),
+    },
+    token,
+  );
+}
+
+export function unregisterPushToken(
+  token: string,
+  expoPushToken: string,
+): Promise<{ message: string }> {
+  return request<{ message: string }>(
+    '/push-tokens',
+    {
+      method: 'DELETE',
+      body: JSON.stringify({ expo_push_token: expoPushToken }),
+    },
+    token,
+  );
 }
 
 export function getApprovals(
@@ -628,4 +712,126 @@ export function cancelReturn(
     { method: 'POST', body: JSON.stringify({ reason }) },
     token,
   );
+}
+
+
+/* Receipt Advices (SRA) */
+
+export function getReceiptAdvices(
+  token: string,
+  page = 1,
+  search = '',
+  status: string | null = null,
+): Promise<DocumentList<ReceiptAdviceSummary>> {
+  return request<DocumentList<ReceiptAdviceSummary>>(
+    `/receipt-advices?${listQuery(page, search, status)}`,
+    {},
+    token,
+  );
+}
+
+export function getReceiptAdviceOptions(token: string): Promise<ReceiptAdviceOptions> {
+  return request<ReceiptAdviceOptions>('/receipt-advices/options', {}, token);
+}
+
+export function getReceiptAdvice(token: string, id: number): Promise<ReceiptAdviceDetail> {
+  return request<ReceiptAdviceDetail>(`/receipt-advices/${id}`, {}, token);
+}
+
+export function createReceiptAdvice(token: string, input: SraInput): Promise<ReceiptAdviceDetail> {
+  return request<ReceiptAdviceDetail>('/receipt-advices', { method: 'POST', body: JSON.stringify(input) }, token);
+}
+
+export function submitReceiptAdvice(token: string, id: number): Promise<ReceiptAdviceDetail> {
+  return request<ReceiptAdviceDetail>(`/receipt-advices/${id}/submit`, { method: 'POST' }, token);
+}
+
+export function verifyReceiptAdvice(token: string, id: number, input: VerifyInput): Promise<ReceiptAdviceDetail> {
+  return request<ReceiptAdviceDetail>(`/receipt-advices/${id}/verify`, { method: 'POST', body: JSON.stringify(input) }, token);
+}
+
+export function startReceiptAdviceInspection(token: string, id: number, input: InspectionStartInput): Promise<ReceiptAdviceDetail> {
+  return request<ReceiptAdviceDetail>(`/receipt-advices/${id}/start-inspection`, { method: 'POST', body: JSON.stringify(input) }, token);
+}
+
+export function recordReceiptAdviceInspection(token: string, id: number, input: InspectionRecordInput): Promise<ReceiptAdviceDetail> {
+  return request<ReceiptAdviceDetail>(`/receipt-advices/${id}/record-inspection`, { method: 'POST', body: JSON.stringify(input) }, token);
+}
+
+export function cancelReceiptAdvice(token: string, id: number, reason: string): Promise<ReceiptAdviceDetail> {
+  return request<ReceiptAdviceDetail>(`/receipt-advices/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }, token);
+}
+
+/* Goods Received Notes */
+
+export function getGrns(
+  token: string,
+  page = 1,
+  search = '',
+  status: string | null = null,
+): Promise<DocumentList<GoodsReceivedNoteSummary>> {
+  return request<DocumentList<GoodsReceivedNoteSummary>>(
+    `/goods-received-notes?${listQuery(page, search, status)}`,
+    {},
+    token,
+  );
+}
+
+export function getGrnOptions(token: string): Promise<GrnOptions> {
+  return request<GrnOptions>('/goods-received-notes/options', {}, token);
+}
+
+export function getGrn(token: string, id: number): Promise<GoodsReceivedNoteDetail> {
+  return request<GoodsReceivedNoteDetail>(`/goods-received-notes/${id}`, {}, token);
+}
+
+export function createGrn(token: string, input: { sra_id: number; quality_inspection_id?: number; received_date?: string }): Promise<GoodsReceivedNoteDetail> {
+  return request<GoodsReceivedNoteDetail>('/goods-received-notes', { method: 'POST', body: JSON.stringify(input) }, token);
+}
+
+export function postGrn(token: string, id: number): Promise<GoodsReceivedNoteDetail> {
+  return request<GoodsReceivedNoteDetail>(`/goods-received-notes/${id}/post`, { method: 'POST' }, token);
+}
+
+export function cancelGrn(token: string, id: number, reason: string): Promise<GoodsReceivedNoteDetail> {
+  return request<GoodsReceivedNoteDetail>(`/goods-received-notes/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }, token);
+}
+
+export function reverseGrn(token: string, id: number, reason: string): Promise<GoodsReceivedNoteDetail> {
+  return request<GoodsReceivedNoteDetail>(`/goods-received-notes/${id}/reverse`, { method: 'POST', body: JSON.stringify({ reason }) }, token);
+}
+
+/* Supplier Returns */
+
+export function getSupplierReturns(
+  token: string,
+  page = 1,
+  search = '',
+  status: string | null = null,
+): Promise<DocumentList<SupplierReturnSummary>> {
+  return request<DocumentList<SupplierReturnSummary>>(
+    `/supplier-returns?${listQuery(page, search, status)}`,
+    {},
+    token,
+  );
+}
+
+export function getSupplierReturnOptions(token: string): Promise<SupplierReturnOptions> {
+  return request<SupplierReturnOptions>('/supplier-returns/options', {}, token);
+}
+
+export function getSupplierReturn(token: string, id: number): Promise<SupplierReturnDetail> {
+  return request<SupplierReturnDetail>(`/supplier-returns/${id}`, {}, token);
+}
+
+export function createSupplierReturn(token: string, input: SupplierReturnInput): Promise<SupplierReturnDetail> {
+  return request<SupplierReturnDetail>('/supplier-returns', { method: 'POST', body: JSON.stringify(input) }, token);
+}
+
+export function postSupplierReturn(token: string, id: number): Promise<SupplierReturnDetail> {
+  return request<SupplierReturnDetail>(`/supplier-returns/${id}/post`, { method: 'POST' }, token);
+}
+
+export function cancelSupplierReturn(token: string, id: number, reason: string): Promise<SupplierReturnDetail> {
+  return request<SupplierReturnDetail>(`/supplier-returns/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }, token);
 }

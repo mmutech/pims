@@ -10,14 +10,17 @@ use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
- * Central delivery point for in-app and email notifications.
+ * Central delivery point for in-app, email, and mobile push notifications.
  *
  * Database notifications are written synchronously so they are visible in the
  * header bell even when no queue worker is running.
  */
 final class NotificationService
 {
-    public function __construct(private readonly MailSettings $mail) {}
+    public function __construct(
+        private readonly MailSettings $mail,
+        private readonly PushNotificationService $push,
+    ) {}
 
     /**
      * @return list<string>
@@ -81,6 +84,7 @@ final class NotificationService
             }
 
             $user->notify($notification);
+            $this->push->send($user, $notification);
         } catch (Throwable $exception) {
             Log::warning('Notification delivery failed.', [
                 'user_id' => $user->id,

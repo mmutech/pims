@@ -50,7 +50,7 @@ function createMobileApprovalRequest(User $requester): ApprovalRequest
     );
 }
 
-it('lists, shows and approves only approvals assigned to the authenticated user', function () {
+it('lists, shows and approves approvals assigned to an authenticated approver', function () {
     $requester = User::factory()->withRole('Department Requester')->create();
     $approver = User::factory()->withRole('Procurement Manager')->create();
     $stranger = User::factory()->create();
@@ -74,6 +74,8 @@ it('lists, shows and approves only approvals assigned to the authenticated user'
         ->assertJsonPath('stages.0.assignees.0.name', $approver->name)
         ->assertJsonPath('actions', []);
 
+    $this->app['auth']->forgetGuards();
+
     $this->withToken($strangerToken)
         ->getJson('/api/v1/approvals')
         ->assertForbidden();
@@ -83,6 +85,8 @@ it('lists, shows and approves only approvals assigned to the authenticated user'
             'action' => 'approve',
         ])
         ->assertForbidden();
+
+    $this->app['auth']->forgetGuards();
 
     $this->withToken($approverToken)
         ->postJson("/api/v1/approvals/{$approval->id}/act", [
@@ -94,6 +98,39 @@ it('lists, shows and approves only approvals assigned to the authenticated user'
         ->assertJsonPath('can_act', false)
         ->assertJsonPath('actions.0.action', ApprovalActionType::Approve->value)
         ->assertJsonPath('actions.0.comment', 'Reviewed on mobile.');
+});
+
+it('lets an auditor approve any pending approval on mobile without a stage assignment', function () {
+    $requester = User::factory()->withRole('Department Requester')->create();
+    $auditor = User::factory()->withRole('Auditor')->create();
+    $approval = createMobileApprovalRequest($requester);
+    $token = $auditor->createToken('mobile')->plainTextToken;
+
+    $this->withToken($token)
+        ->getJson('/api/v1/approvals')
+        ->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.id', $approval->id)
+        ->assertJsonPath('data.0.can_act', true)
+        ->assertJsonPath('data.0.available_actions', [ApprovalActionType::Approve->value]);
+
+    $this->withToken($token)
+        ->getJson("/api/v1/approvals/{$approval->id}")
+        ->assertOk()
+        ->assertJsonPath('can_act', true)
+        ->assertJsonPath('available_actions', [ApprovalActionType::Approve->value]);
+
+    $this->withToken($token)
+        ->postJson("/api/v1/approvals/{$approval->id}/act", [
+            'action' => 'approve',
+            'comment' => 'Auditor sign-off on mobile.',
+        ])
+        ->assertOk()
+        ->assertJsonPath('status', ApprovalStatus::Approved->value)
+        ->assertJsonPath('can_act', false)
+        ->assertJsonPath('actions.0.action', ApprovalActionType::Approve->value)
+        ->assertJsonPath('actions.0.actor', $auditor->name)
+        ->assertJsonPath('actions.0.comment', 'Auditor sign-off on mobile.');
 });
 
 it('requires a decision reason when rejecting or returning an approval', function () {

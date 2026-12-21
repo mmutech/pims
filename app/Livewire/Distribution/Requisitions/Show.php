@@ -4,6 +4,7 @@ namespace App\Livewire\Distribution\Requisitions;
 
 use App\Domain\Distribution\Models\MaterialRequisition;
 use App\Domain\Distribution\Services\MaterialRequisitionService;
+use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Workflow\Models\ApprovalRequest;
 use App\Enums\RequisitionStatus;
 use App\Livewire\Concerns\HandlesDomainActions;
@@ -153,6 +154,7 @@ class Show extends Component
         }
 
         $previousIssues = $this->requisition->issues()->count();
+        $wasSubmitted = $this->requisition->status === RequisitionStatus::Submitted;
 
         if ($this->runDomainAction(
             fn () => $service->assignDestinations(
@@ -160,12 +162,14 @@ class Show extends Component
                 $allocations,
                 auth()->user(),
             ),
-            'Destination warehouse(s) assigned and draft stock issue(s) created.',
+            $wasSubmitted
+                ? 'Issuing store selected and stock reserved.'
+                : 'Destination warehouse(s) assigned and draft stock issue(s) created.',
         )) {
             $this->loadRequisition();
             $createdCount = max(0, $this->requisition->issues->count() - $previousIssues);
 
-            if ($createdCount > 0) {
+            if (! $wasSubmitted && $createdCount > 0) {
                 $this->success("Assigned destination(s) and created {$createdCount} draft stock issue(s).");
             }
         }
@@ -177,7 +181,7 @@ class Show extends Component
 
         if ($this->runDomainAction(
             fn () => $service->reserve($this->requisition, auth()->user()),
-            'Stock reserved against the approved quantities.',
+            'Draft stock issues created from reserved stock.',
         )) {
             $this->loadRequisition();
         }
@@ -244,11 +248,17 @@ class Show extends Component
             'canAssignWarehouse' => $canAssignWarehouse,
             'availableDestinations' => $availableDestinations,
             'allocatedByItem' => $allocatedByItem,
-            'canReserve' => $this->requisition->destination_warehouse_id !== null
-                && in_array($this->requisition->status, [
-                    RequisitionStatus::Approved,
-                    RequisitionStatus::PartiallyApproved,
-                ], true),
+            'canReserve' => in_array($this->requisition->status, [
+                RequisitionStatus::Approved,
+                RequisitionStatus::PartiallyApproved,
+            ], true)
+                && ($this->requisition->destination_warehouse_id !== null
+                    || $this->requisition->destinations()->exists()),
+            'hasOpenReservation' => StockReservation::query()
+                ->open()
+                ->where('source_type', $this->requisition->getMorphClass())
+                ->where('source_id', $this->requisition->id)
+                ->exists(),
         ]);
     }
 

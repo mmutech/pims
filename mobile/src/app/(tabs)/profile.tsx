@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Redirect, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
-  PanResponder,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,9 +11,24 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CircleUserRound } from 'lucide-react-native';
+import {
+  CircleUserRound,
+  Clock,
+  KeyRound,
+  LogOut,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react-native';
 import { useAuth } from '../../auth/AuthProvider';
-import { Message, PrimaryButton } from '../../components/CountUi';
+import { Message } from '../../components/CountUi';
+import { route } from '../../components/DistributionUi';
+import {
+  ProfileActionRow,
+  ProfileInfoRow,
+  ProfileSectionHeading,
+  initialsFor,
+} from '../../components/ProfileUi';
 import { colors } from '../../theme';
 
 export default function ProfileScreen() {
@@ -31,18 +46,6 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState('');
-  const tabSwipe = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          Math.abs(gesture.dx) > 12 &&
-          Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
-        onPanResponderRelease: (_, gesture) => {
-          if (gesture.dx > 80) router.push('/counts');
-        },
-      }),
-    [router],
-  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -81,46 +84,113 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View
-        style={[styles.page, { paddingHorizontal: horizontalPadding }]}
-        {...tabSwipe.panHandlers}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+            tintColor={colors.navy}
+          />
+        }
       >
-        <ScrollView
-          contentContainerStyle={[
-            styles.profileContent,
-            { width: '100%', maxWidth: 720, alignSelf: 'center' },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void handleRefresh()}
-              tintColor={colors.navy}
-            />
-          }
+        <View
+          style={[styles.page, { paddingHorizontal: horizontalPadding }]}
         >
-        <Text style={styles.eyebrow}>PIMS</Text>
-        <Text style={styles.title}>Profile</Text>
-        <View style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <CircleUserRound
-              size={34}
-              color={colors.navy}
-              strokeWidth={1.8}
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              <Text style={styles.eyebrow}>ACCOUNT</Text>
+              <Text style={styles.title}>My profile</Text>
+              <Text style={styles.subtitle}>
+                Manage your account and security settings.
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Refresh profile"
+              disabled={refreshing}
+              onPress={() => void handleRefresh()}
+              style={({ pressed }) => [
+                styles.refreshButton,
+                pressed && styles.refreshButtonPressed,
+                refreshing && styles.refreshButtonDisabled,
+              ]}
+            >
+              <RefreshCw size={18} color={colors.navy} strokeWidth={2} />
+            </Pressable>
+          </View>
+
+          <View style={styles.heroCard}>
+            <View style={styles.heroOrb} />
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initialsFor(user?.name)}</Text>
+            </View>
+            <View style={styles.heroDetails}>
+              <Text style={styles.name} numberOfLines={1}>
+                {user?.name ?? 'Team member'}
+              </Text>
+              <Text style={styles.email} numberOfLines={1}>
+                {user?.email ?? 'Email unavailable'}
+              </Text>
+              <View style={styles.activePill}>
+                <ShieldCheck size={13} color={colors.navy} strokeWidth={2.2} />
+                <Text style={styles.activeText}>Signed in</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <ProfileInfoRow
+              icon={Mail}
+              label="Email address"
+              value={user?.email ?? 'Email unavailable'}
+            />
+            <View style={styles.divider} />
+            <ProfileInfoRow
+              icon={CircleUserRound}
+              label="User ID"
+              value={user ? `#${user.id}` : '—'}
+            />
+            <View style={styles.divider} />
+            <ProfileInfoRow
+              icon={Clock}
+              label="Session expiry"
+              value="30 minutes of inactivity"
             />
           </View>
-          <Text style={styles.name}>{user?.name ?? 'Your profile'}</Text>
-          <Text style={styles.email}>{user?.email ?? 'Email unavailable'}</Text>
+
+          <ProfileSectionHeading
+            title="Security"
+            caption="Keep your account access protected."
+          />
+          <View style={styles.card}>
+            <ProfileActionRow
+              icon={KeyRound}
+              title="Change password"
+              subtitle="Update the password you use to sign in."
+              onPress={() => router.push(route('/change-password'))}
+            />
+            <View style={styles.divider} />
+            <ProfileActionRow
+              icon={LogOut}
+              title="Sign out"
+              subtitle="End your session on this device."
+              onPress={() => void handleSignOut()}
+              disabled={busy}
+              danger
+            />
+          </View>
+
+          {message ? <View style={styles.messageBlock}><Message text={message} /></View> : null}
+          {sessionMessage ? (
+            <View style={styles.messageBlock}>
+              <Message text={sessionMessage} />
+            </View>
+          ) : null}
+
+          <Text style={styles.footer}>PIMS Mobile · Inventory access</Text>
         </View>
-        {sessionMessage ? <Message text={sessionMessage} /> : null}
-        {message ? <Message text={message} /> : null}
-        <PrimaryButton
-          disabled={busy}
-          label="Sign out"
-          loading={busy}
-          onPress={() => void handleSignOut()}
-        />
-        </ScrollView>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -133,14 +203,21 @@ function errorMessage(error: unknown): string {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  page: { flex: 1, width: '100%', maxWidth: 1100, alignSelf: 'center', paddingTop: 24 },
-  profileContent: { paddingBottom: 24 },
+  scrollContent: { paddingBottom: 32, flexGrow: 1 },
+  page: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingTop: 24 },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.background,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 16,
+  },
+  headerText: { flex: 1, minWidth: 0 },
   eyebrow: {
     color: colors.navy,
     fontSize: 11,
@@ -151,27 +228,103 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 28,
     fontWeight: '800',
-    marginTop: 6,
+    marginTop: 5,
   },
-  profileCard: {
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginTop: 24,
-    padding: 24,
+  subtitle: {
+    color: colors.muted,
+    fontSize: 14,
+    marginTop: 4,
   },
-  avatar: {
-    width: 64,
-    height: 64,
+  refreshButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 22,
-    backgroundColor: colors.navySoft,
-    marginBottom: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  avatarText: { color: colors.navy, fontSize: 25, fontWeight: '800' },
-  name: { color: colors.ink, fontSize: 18, fontWeight: '800' },
-  email: { color: colors.muted, fontSize: 14, marginTop: 5 },
+  refreshButtonPressed: { opacity: 0.65 },
+  refreshButtonDisabled: { opacity: 0.5 },
+  heroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 24,
+    padding: 22,
+    borderRadius: 20,
+    backgroundColor: colors.navy,
+    overflow: 'hidden',
+  },
+  heroOrb: {
+    position: 'absolute',
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    right: -70,
+    top: -95,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  avatar: {
+    width: 62,
+    height: 62,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  avatarText: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  heroDetails: { flex: 1, minWidth: 0 },
+  name: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: '800',
+  },
+  email: {
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontSize: 13,
+    marginTop: 3,
+  },
+  activePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    marginTop: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  activeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 16,
+    marginTop: 16,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginHorizontal: -16,
+  },
+  messageBlock: { marginTop: 16 },
+  footer: {
+    color: colors.muted,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 28,
+  },
 });

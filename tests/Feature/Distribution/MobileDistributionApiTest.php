@@ -2,6 +2,7 @@
 
 use App\Domain\Distribution\Models\MaterialRequisition;
 use App\Domain\Distribution\Models\StockTransfer;
+use App\Domain\Distribution\Services\MaterialRequisitionService;
 use App\Domain\Organization\Models\Department;
 use App\Models\User;
 
@@ -61,11 +62,6 @@ it('runs the requisition, issue, acknowledgement and return flow through the mob
         ->assertOk()
         ->assertJsonPath('status', 'submitted');
 
-    $this->approveDocument(
-        MaterialRequisition::query()->findOrFail($requisitionId),
-        $context['warehouse_manager'],
-    );
-
     $this->app['auth']->forgetGuards();
 
     $this->withToken($requesterToken)
@@ -79,19 +75,36 @@ it('runs the requisition, issue, acknowledgement and return flow through the mob
     $this->withToken($inventoryToken)
         ->getJson("/api/v1/material-requisitions/{$requisitionId}")
         ->assertOk()
-        ->assertJsonPath('status', 'approved')
+        ->assertJsonPath('status', 'submitted')
         ->assertJsonPath('can_view_destination_warehouse', true)
         ->assertJsonPath('can_assign_warehouse', true)
         ->assertJsonPath('can_reserve', false)
         ->assertJsonPath('available_destinations.0.warehouse_id', $context['warehouse']->id)
         ->assertJsonPath('available_destinations.0.fulfillment_status', 'full');
 
-    $detail = $this->withToken($inventoryToken)
+    $this->withToken($inventoryToken)
         ->postJson("/api/v1/material-requisitions/{$requisitionId}/assign-warehouse", [
             'destination_warehouse_id' => $context['warehouse']->id,
         ])
         ->assertOk()
-        ->assertJsonPath('status', 'reserved')
+        ->assertJsonPath('status', 'submitted')
+        ->assertJsonPath('destination_warehouse.id', $context['warehouse']->id)
+        ->assertJsonPath('has_open_reservation', true)
+        ->assertJsonPath('can_reserve', false)
+        ->assertJsonPath('can_create_issue', false)
+        ->assertJsonPath('items.0.reserved_quantity', '10.0000');
+
+    $this->approveDocument(
+        MaterialRequisition::query()->findOrFail($requisitionId),
+        $context['warehouse_manager'],
+    );
+
+    $this->app['auth']->forgetGuards();
+
+    $detail = $this->withToken($inventoryToken)
+        ->postJson("/api/v1/material-requisitions/{$requisitionId}/reserve")
+        ->assertOk()
+        ->assertJsonPath('status', 'approved')
         ->assertJsonPath('destination_warehouse.id', $context['warehouse']->id)
         ->assertJsonPath('has_open_reservation', true)
         ->assertJsonPath('can_reserve', false)
@@ -106,7 +119,7 @@ it('runs the requisition, issue, acknowledgement and return flow through the mob
     $this->withToken($storeToken)
         ->getJson("/api/v1/material-requisitions/{$requisitionId}")
         ->assertOk()
-        ->assertJsonPath('status', 'reserved')
+        ->assertJsonPath('status', 'approved')
         ->assertJsonPath('destination_warehouse', null)
         ->assertJsonPath('can_view_destination_warehouse', false)
         ->assertJsonPath('can_assign_warehouse', false)
@@ -215,10 +228,8 @@ it('assigns multiple destination warehouses with per-item quantities and auto-cr
         'actor' => $context['store_officer'],
     ], '6.0000');
 
-    $requisition = $this->submitAndApproveRequisition(
-        $this->makeMaterialRequisition($context, '7.0000', ['destination_warehouse_id' => null]),
-        $context,
-    );
+    $requisition = $this->makeMaterialRequisition($context, '7.0000', ['destination_warehouse_id' => null]);
+    app(MaterialRequisitionService::class)->submit($requisition, $context['requester']);
 
     $inventoryToken = $context['warehouse_manager']->createToken('mobile')->plainTextToken;
     $this->app['auth']->forgetGuards();
@@ -226,7 +237,7 @@ it('assigns multiple destination warehouses with per-item quantities and auto-cr
     $detail = $this->withToken($inventoryToken)
         ->getJson("/api/v1/material-requisitions/{$requisition->id}")
         ->assertOk()
-        ->assertJsonPath('status', 'approved')
+        ->assertJsonPath('status', 'submitted')
         ->assertJsonPath('can_assign_warehouse', true)
         ->assertJsonPath('can_reserve', false);
 
@@ -260,7 +271,24 @@ it('assigns multiple destination warehouses with per-item quantities and auto-cr
             ],
         ])
         ->assertOk()
-        ->assertJsonPath('status', 'reserved')
+        ->assertJsonPath('status', 'submitted')
+        ->assertJsonPath('destination_warehouse', null)
+        ->assertJsonPath('has_open_reservation', true)
+        ->assertJsonCount(2, 'destinations')
+        ->assertJsonCount(0, 'issues')
+        ->assertJsonPath('items.0.reserved_quantity', '7.0000');
+
+    $this->approveDocument(
+        MaterialRequisition::query()->findOrFail($requisition->id),
+        $context['warehouse_manager'],
+    );
+
+    $this->app['auth']->forgetGuards();
+
+    $this->withToken($inventoryToken)
+        ->postJson("/api/v1/material-requisitions/{$requisition->id}/reserve")
+        ->assertOk()
+        ->assertJsonPath('status', 'approved')
         ->assertJsonPath('destination_warehouse', null)
         ->assertJsonPath('has_open_reservation', true)
         ->assertJsonCount(2, 'destinations')

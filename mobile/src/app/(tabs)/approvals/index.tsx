@@ -14,7 +14,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertCircle, Search } from 'lucide-react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { BackButton } from '../../../components/BackButton';
 import { Message, StatusPill } from '../../../components/CountUi';
 import { getApprovals } from '../../../api';
 import type { ApprovalSummary } from '../../../types';

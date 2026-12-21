@@ -29,6 +29,7 @@ use App\Support\Decimal;
 use App\Support\Permissions;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -119,6 +120,10 @@ class MaterialRequisitionService
                     throw new DomainException('Approved quantities cannot be below the already issued quantity.');
                 }
 
+                if (Decimal::compare($approved, $item->reserved_quantity) < 0) {
+                    throw new DomainException('Approved quantities cannot be below the already reserved quantity.');
+                }
+
                 $item->forceFill([
                     'approved_quantity' => $approved,
                     'outstanding_quantity' => Decimal::subtract(
@@ -175,8 +180,41 @@ class MaterialRequisitionService
                 throw new DomainException('Only approved requisitions can reserve stock.');
             }
 
+            $existingReservations = StockReservation::query()
+                ->where('source_type', $requisition->getMorphClass())
+                ->where('source_id', $requisition->id)
+                ->open()
+                ->with('items')
+                ->lockForUpdate()
+                ->get();
+
+            if ($existingReservations->isNotEmpty()) {
+                $this->createDraftIssuesFromReservations($requisition, $existingReservations, $actor);
+
+                return $requisition->refresh()->load('items');
+            }
+
+            $destinations = $requisition->destinations()->get();
+
+            if ($destinations->isNotEmpty()) {
+                $requisition->loadMissing('items');
+                $allocations = $destinations
+                    ->groupBy('warehouse_id')
+                    ->map(fn ($rows, $warehouseId): array => [
+                        'warehouse_id' => (int) $warehouseId,
+                        'items' => $rows->map(fn ($row): array => [
+                            'material_requisition_item_id' => (int) $row->material_requisition_item_id,
+                            'quantity' => (string) $row->allocated_quantity,
+                        ])->values()->all(),
+                    ])
+                    ->values()
+                    ->all();
+
+                return $this->reserveFromSelections($requisition, $allocations, $actor);
+            }
+
             if ($requisition->destination_warehouse_id === null) {
-                throw new DomainException('An inventory officer must select a destination warehouse before stock can be reserved.');
+                throw new DomainException('An inventory officer must select the issuing store before approval/reservation.');
             }
 
             if (StockReservation::query()
@@ -340,8 +378,17 @@ class MaterialRequisitionService
         return DB::transaction(function () use ($requisition, $allocations, $actor): MaterialRequisition {
             $requisition = MaterialRequisition::query()->lockForUpdate()->findOrFail($requisition->id);
 
-            if (! $requisition->isApprovedForIssue()) {
-                throw new DomainException('Destination warehouses can only be selected after the requisition is approved.');
+            $canSelectBeforeApproval = in_array($requisition->status, [
+                RequisitionStatus::Submitted,
+                RequisitionStatus::Returned,
+            ], true);
+
+            if (! $canSelectBeforeApproval && ! $requisition->isApprovedForIssue()) {
+                throw new DomainException('Destination warehouses can only be selected for submitted or approved requisitions.');
+            }
+
+            if ($requisition->isApprovedForIssue() && ! $requisition->canAssignDestinationWarehouse()) {
+                throw new DomainException('No unreserved quantities remain for destination assignment.');
             }
 
             $requisitionItems = $requisition->items()
@@ -353,7 +400,17 @@ class MaterialRequisitionService
             $remainingNeeded = [];
 
             foreach ($requisitionItems as $reqItem) {
-                $remainingNeeded[$reqItem->id] = $reqItem->unreservedQuantity();
+                $remaining = $reqItem->unreservedQuantity();
+
+                if (! Decimal::isPositive($remaining)) {
+                    $remaining = Decimal::isPositive((string) $reqItem->outstanding_quantity)
+                        ? (string) $reqItem->outstanding_quantity
+                        : (Decimal::isPositive((string) $reqItem->approved_quantity)
+                            ? (string) $reqItem->approved_quantity
+                            : (string) $reqItem->requested_quantity);
+                }
+
+                $remainingNeeded[$reqItem->id] = Decimal::normalize((string) $remaining, Decimal::QUANTITY_SCALE);
             }
 
             if ($allocations === []) {
@@ -469,115 +526,26 @@ class MaterialRequisitionService
             }
 
             $now = now();
+            $requisition->destinations()->delete();
 
             foreach ($normalized as $entry) {
                 /** @var Warehouse $warehouse */
                 $warehouse = $entry['warehouse'];
-                $reservationLines = [];
-                $requisitionItemByItemId = [];
 
                 foreach ($entry['lines'] as $line) {
                     /** @var MaterialRequisitionItem $reqItem */
                     $reqItem = $line['requisition_item'];
                     $qtyNeeded = $line['quantity'];
-                    $requisitionItemByItemId[$reqItem->item_id] = $reqItem;
 
-                    $balances = InventoryBalance::query()
-                        ->where('warehouse_id', $warehouse->id)
-                        ->where('item_id', $reqItem->item_id)
-                        ->where('available_quantity', '>', 0)
-                        ->whereHas('dimension', fn ($query) => $query
-                            ->where('type', StockDimensionType::Warehouse->value)
-                            ->where('is_active', true))
-                        ->orderBy('batch_key')
-                        ->orderBy('id')
-                        ->get();
-
-                    $remaining = $qtyNeeded;
-
-                    foreach ($balances as $balance) {
-                        if (! Decimal::isPositive($remaining)) {
-                            break;
-                        }
-
-                        $available = Decimal::normalize($balance->available_quantity, Decimal::QUANTITY_SCALE);
-
-                        if (! Decimal::isPositive($available)) {
-                            continue;
-                        }
-
-                        $take = Decimal::compare($remaining, $available) <= 0 ? $remaining : $available;
-
-                        $reservationLines[] = new StockReservationLineData(
-                            itemId: $reqItem->item_id,
-                            stockDimensionId: $balance->stock_dimension_id,
-                            quantity: $take,
-                            batchId: $balance->batch_id,
-                            reference: 'requisition_item:'.$reqItem->id,
-                        );
-
-                        $remaining = Decimal::subtract($remaining, $take, Decimal::QUANTITY_SCALE);
-                    }
-
-                    if (Decimal::isPositive($remaining)) {
-                        throw new DomainException(sprintf(
-                            'Insufficient available stock at %s for %s (requested %s).',
-                            $warehouse->name,
-                            $reqItem->item?->name ?? 'item',
-                            $qtyNeeded,
-                        ));
-                    }
-
-                    MaterialRequisitionDestination::query()->updateOrCreate(
-                        [
-                            'material_requisition_id' => $requisition->id,
-                            'warehouse_id' => $warehouse->id,
-                            'material_requisition_item_id' => $reqItem->id,
-                        ],
-                        [
-                            'allocated_quantity' => $qtyNeeded,
-                            'assigned_by' => $actor->id,
-                            'assigned_at' => $now,
-                        ],
-                    );
-
-                    $reqItem->forceFill([
-                        'reserved_quantity' => Decimal::add(
-                            $reqItem->reserved_quantity,
-                            $qtyNeeded,
-                            Decimal::QUANTITY_SCALE,
-                        ),
-                    ])->save();
+                    MaterialRequisitionDestination::query()->create([
+                        'material_requisition_id' => $requisition->id,
+                        'warehouse_id' => $warehouse->id,
+                        'material_requisition_item_id' => $reqItem->id,
+                        'allocated_quantity' => $qtyNeeded,
+                        'assigned_by' => $actor->id,
+                        'assigned_at' => $now,
+                    ]);
                 }
-
-                $reservation = $this->reservations->reserve(new StockReservationData(
-                    source: $requisition,
-                    warehouseId: $warehouse->id,
-                    lines: $reservationLines,
-                    createdBy: $actor->id,
-                ));
-
-                $issueLines = [];
-
-                foreach ($reservation->items as $resItem) {
-                    /** @var MaterialRequisitionItem $reqItem */
-                    $reqItem = $requisitionItemByItemId[$resItem->item_id];
-
-                    $issueLines[] = new StockIssueItemData(
-                        materialRequisitionItemId: $reqItem->id,
-                        reservationItemId: $resItem->id,
-                        quantity: (string) $resItem->quantity,
-                    );
-                }
-
-                $this->issues->create(new StockIssueData(
-                    materialRequisitionId: $requisition->id,
-                    warehouseId: $warehouse->id,
-                    issuedTo: $requisition->requested_by,
-                    issuedBy: $actor->id,
-                    items: $issueLines,
-                    issueDate: $now->toDateString(),
-                ), $actor);
             }
 
             $assignedWarehouseIds = $requisition->destinations()
@@ -590,17 +558,239 @@ class MaterialRequisitionService
                 'destination_warehouse_id' => count($assignedWarehouseIds) === 1
                     ? (int) $assignedWarehouseIds[0]
                     : null,
-                'status' => RequisitionStatus::Reserved,
                 'updated_by' => $actor->id,
             ])->save();
 
-            return $requisition->refresh()->load([
-                'items',
-                'destinationWarehouse',
-                'destinations.warehouse',
-                'issues',
-            ]);
+            $requisition->loadMissing('items');
+            $allocations = $requisition->destinations()
+                ->get()
+                ->groupBy('warehouse_id')
+                ->map(fn ($rows, $warehouseId): array => [
+                    'warehouse_id' => (int) $warehouseId,
+                    'items' => $rows->map(fn ($row): array => [
+                        'material_requisition_item_id' => (int) $row->material_requisition_item_id,
+                        'quantity' => (string) $row->allocated_quantity,
+                    ])->values()->all(),
+                ])
+                ->values()
+                ->all();
+
+            return $this->reserveFromSelections(
+                $requisition,
+                $allocations,
+                $actor,
+                ! $requisition->isApprovedForIssue(),
+            );
         });
+    }
+
+    /**
+     * Create draft stock issues from reservations made at issuing-store selection time.
+     */
+    private function createDraftIssuesFromReservations(
+        MaterialRequisition $requisition,
+        Collection $reservations,
+        User $actor,
+    ): void {
+        $requisitionItems = $requisition->items()->get()->keyBy('item_id');
+        $now = now();
+
+        foreach ($reservations as $reservation) {
+            $issueLines = [];
+
+            foreach ($reservation->items as $resItem) {
+                /** @var MaterialRequisitionItem|null $reqItem */
+                $reqItem = $requisitionItems->get($resItem->item_id);
+
+                if ($reqItem === null) {
+                    continue;
+                }
+
+                $issueLines[] = new StockIssueItemData(
+                    materialRequisitionItemId: $reqItem->id,
+                    reservationItemId: $resItem->id,
+                    quantity: (string) $resItem->quantity,
+                );
+            }
+
+            if ($issueLines === []) {
+                continue;
+            }
+
+            $existingDraft = $requisition->issues()
+                ->where('warehouse_id', $reservation->warehouse_id)
+                ->where('status', IssueStatus::Draft->value)
+                ->exists();
+
+            if ($existingDraft) {
+                continue;
+            }
+
+            $this->issues->create(new StockIssueData(
+                materialRequisitionId: $requisition->id,
+                warehouseId: $reservation->warehouse_id,
+                issuedTo: $requisition->requested_by,
+                issuedBy: $actor->id,
+                items: $issueLines,
+                issueDate: $now->toDateString(),
+            ), $actor);
+        }
+    }
+
+    /**
+     * @param  list<array{warehouse_id:int, items:list<array{material_requisition_item_id:int, quantity:string}>}>  $allocations
+     */
+    private function reserveFromSelections(
+        MaterialRequisition $requisition,
+        array $allocations,
+        User $actor,
+        bool $preApproval = false,
+    ): MaterialRequisition {
+        $requisition = MaterialRequisition::query()->lockForUpdate()->findOrFail($requisition->id);
+
+        if ($preApproval) {
+            if (! in_array($requisition->status, [
+                RequisitionStatus::Submitted,
+                RequisitionStatus::Returned,
+            ], true)) {
+                throw new DomainException('Stock can only be reserved at store selection for submitted or returned requisitions.');
+            }
+        } elseif (! $requisition->isApprovedForIssue()) {
+            throw new DomainException('Only approved requisitions can reserve stock.');
+        }
+
+        if (StockReservation::query()
+            ->where('source_type', $requisition->getMorphClass())
+            ->where('source_id', $requisition->id)
+            ->open()
+            ->exists()) {
+            throw new DomainException('An open reservation already exists for this requisition.');
+        }
+
+        $requisitionItems = $requisition->items()->with('item')->lockForUpdate()->get()->keyBy('id');
+        $now = now();
+
+        foreach ($allocations as $allocation) {
+            $warehouseId = (int) ($allocation['warehouse_id'] ?? 0);
+            $warehouse = Warehouse::query()->where('is_active', true)->find($warehouseId);
+
+            if ($warehouse === null) {
+                throw new DomainException('Select an active destination warehouse.');
+            }
+
+            $reservationLines = [];
+            $requisitionItemByItemId = [];
+
+            foreach ((array) ($allocation['items'] ?? []) as $line) {
+                $reqItemId = (int) ($line['material_requisition_item_id'] ?? 0);
+                $qty = Decimal::normalize((string) ($line['quantity'] ?? '0'), Decimal::QUANTITY_SCALE);
+                if (! Decimal::isPositive($qty)) {
+                    continue;
+                }
+
+                /** @var MaterialRequisitionItem|null $reqItem */
+                $reqItem = $requisitionItems->get($reqItemId);
+                if ($reqItem === null) {
+                    throw new DomainException('An allocation references an unknown requisition item.');
+                }
+
+                $requisitionItemByItemId[$reqItem->item_id] = $reqItem;
+                $balances = InventoryBalance::query()
+                    ->where('warehouse_id', $warehouse->id)
+                    ->where('item_id', $reqItem->item_id)
+                    ->where('available_quantity', '>', 0)
+                    ->whereHas('dimension', fn ($query) => $query
+                        ->where('type', StockDimensionType::Warehouse->value)
+                        ->where('is_active', true))
+                    ->orderBy('batch_key')
+                    ->orderBy('id')
+                    ->get();
+
+                $remaining = $qty;
+                foreach ($balances as $balance) {
+                    if (! Decimal::isPositive($remaining)) {
+                        break;
+                    }
+
+                    $available = Decimal::normalize($balance->available_quantity, Decimal::QUANTITY_SCALE);
+                    if (! Decimal::isPositive($available)) {
+                        continue;
+                    }
+
+                    $take = Decimal::compare($remaining, $available) <= 0 ? $remaining : $available;
+                    $reservationLines[] = new StockReservationLineData(
+                        itemId: $reqItem->item_id,
+                        stockDimensionId: $balance->stock_dimension_id,
+                        quantity: $take,
+                        batchId: $balance->batch_id,
+                        reference: 'requisition_item:'.$reqItem->id,
+                    );
+                    $remaining = Decimal::subtract($remaining, $take, Decimal::QUANTITY_SCALE);
+                }
+
+                if (Decimal::isPositive($remaining)) {
+                    throw new DomainException(sprintf(
+                        'Insufficient available stock at %s for %s (requested %s).',
+                        $warehouse->name,
+                        $reqItem->item?->name ?? 'item',
+                        $qty,
+                    ));
+                }
+
+                $reqItem->forceFill([
+                    'reserved_quantity' => Decimal::add($reqItem->reserved_quantity, $qty, Decimal::QUANTITY_SCALE),
+                ])->save();
+            }
+
+            if ($reservationLines === []) {
+                continue;
+            }
+
+            $reservation = $this->reservations->reserve(new StockReservationData(
+                source: $requisition,
+                warehouseId: $warehouse->id,
+                lines: $reservationLines,
+                createdBy: $actor->id,
+            ));
+
+            $issueLines = [];
+            foreach ($reservation->items as $resItem) {
+                /** @var MaterialRequisitionItem $reqItem */
+                $reqItem = $requisitionItemByItemId[$resItem->item_id];
+                $issueLines[] = new StockIssueItemData(
+                    materialRequisitionItemId: $reqItem->id,
+                    reservationItemId: $resItem->id,
+                    quantity: (string) $resItem->quantity,
+                );
+            }
+
+            if (! $preApproval) {
+                $this->issues->create(new StockIssueData(
+                    materialRequisitionId: $requisition->id,
+                    warehouseId: $warehouse->id,
+                    issuedTo: $requisition->requested_by,
+                    issuedBy: $actor->id,
+                    items: $issueLines,
+                    issueDate: $now->toDateString(),
+                ), $actor);
+            }
+        }
+
+        $attributes = ['updated_by' => $actor->id];
+
+        if (! $preApproval) {
+            $attributes['status'] = RequisitionStatus::Reserved;
+        }
+
+        $requisition->forceFill($attributes)->save();
+
+        return $requisition->refresh()->load([
+            'items',
+            'destinationWarehouse',
+            'destinations.warehouse',
+            'destinations.requisitionItem.item',
+            'issues',
+        ]);
     }
 
     /**
@@ -618,6 +808,16 @@ class MaterialRequisitionService
 
         foreach ($requisition->items as $reqItem) {
             $unreserved = $reqItem->unreservedQuantity();
+
+            if (! Decimal::isPositive($unreserved)) {
+                $unreserved = Decimal::isPositive((string) $reqItem->outstanding_quantity)
+                    ? (string) $reqItem->outstanding_quantity
+                    : (Decimal::isPositive((string) $reqItem->approved_quantity)
+                        ? (string) $reqItem->approved_quantity
+                        : (string) $reqItem->requested_quantity);
+            }
+
+            $unreserved = Decimal::normalize((string) $unreserved, Decimal::QUANTITY_SCALE);
 
             if (! Decimal::isPositive($unreserved)) {
                 continue;

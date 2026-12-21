@@ -107,6 +107,11 @@ class User extends Authenticatable
         return $this->hasMany(UserWarehouseAccess::class);
     }
 
+    public function pushTokens(): HasMany
+    {
+        return $this->hasMany(UserPushToken::class);
+    }
+
     public function warehouses(): BelongsToMany
     {
         return $this->belongsToMany(Warehouse::class, 'user_warehouse_access')

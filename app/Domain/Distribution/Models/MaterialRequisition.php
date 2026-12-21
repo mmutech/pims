@@ -2,7 +2,6 @@
 
 namespace App\Domain\Distribution\Models;
 
-use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Organization\Models\CostCenter;
 use App\Domain\Organization\Models\Department;
 use App\Domain\Organization\Models\Project;
@@ -17,6 +16,7 @@ use App\Models\User;
 use App\Support\Concerns\RecordsActivity;
 use App\Support\Decimal;
 use App\Support\Permissions;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -184,6 +184,14 @@ class MaterialRequisition extends Model implements Approvable
 
     public function canAssignDestinationWarehouse(): bool
     {
+        if (in_array($this->status, [RequisitionStatus::Draft, RequisitionStatus::Cancelled, RequisitionStatus::Closed, RequisitionStatus::Rejected], true)) {
+            return false;
+        }
+
+        if ($this->status === RequisitionStatus::Submitted) {
+            return true;
+        }
+
         if (! $this->isApprovedForIssue()) {
             return false;
         }
@@ -191,6 +199,30 @@ class MaterialRequisition extends Model implements Approvable
         return $this->items()
             ->get()
             ->contains(fn (MaterialRequisitionItem $item): bool => Decimal::isPositive($item->unreservedQuantity()));
+    }
+
+    public function hasDestinationSelection(): bool
+    {
+        if ($this->destination_warehouse_id !== null) {
+            return true;
+        }
+
+        if ($this->relationLoaded('destinations')) {
+            return $this->destinations->isNotEmpty();
+        }
+
+        return $this->destinations()->exists();
+    }
+
+    public function beforeApprovalAction(ApprovalActionType $action, User $actor, ApprovalRequest $request): void
+    {
+        if ($action !== ApprovalActionType::Approve) {
+            return;
+        }
+
+        if (! $this->hasDestinationSelection()) {
+            throw new DomainException('Select the issuing store before approving this material requisition.');
+        }
     }
 
     public function approvalDocumentType(): string

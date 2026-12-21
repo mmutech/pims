@@ -259,6 +259,7 @@
                         <flux:menu.separator />
                         <flux:menu.item icon="bell" :href="route('notifications.index')" wire:navigate>Notifications</flux:menu.item>
                         <flux:menu.item icon="user-circle" :href="route('profile')" wire:navigate>My Profile</flux:menu.item>
+                        <flux:menu.item icon="key" :href="route('profile.password')" wire:navigate>Change Password</flux:menu.item>
                         <flux:menu.separator />
                         <form method="POST" action="{{ route('logout') }}" class="w-full">
                             @csrf
@@ -329,6 +330,7 @@
                         <flux:menu.separator />
                         <flux:menu.item icon="bell" :href="route('notifications.index')" wire:navigate>Notifications</flux:menu.item>
                         <flux:menu.item icon="user-circle" :href="route('profile')" wire:navigate>My Profile</flux:menu.item>
+                        <flux:menu.item icon="key" :href="route('profile.password')" wire:navigate>Change Password</flux:menu.item>
                         <flux:menu.separator />
                         <form method="POST" action="{{ route('logout') }}" class="w-full">
                             @csrf

@@ -512,3 +512,328 @@ export interface ReturnOptions extends DistributionOptions {
     issue_date: string | null;
   }[];
 }
+
+/* Receiving - SRA */
+
+export interface ReceiptAdviceSummary {
+  id: number;
+  document_number: string;
+  status: string;
+  purchase_order: NamedDocument | null;
+  warehouse: WarehouseRef | null;
+  supplier: NamedOption | null;
+  expected_delivery_date: string | null;
+  delivery_note_number: string | null;
+  item_count: number;
+  created_at: string | null;
+  can_update: boolean;
+  can_submit: boolean;
+  can_cancel: boolean;
+  can_verify: boolean;
+  can_start_inspection: boolean;
+  can_create_grn: boolean;
+}
+
+export interface SraItem {
+  id: number;
+  item_id: number;
+  item_code: string | null;
+  item_name: string | null;
+  unit: string | null;
+  expected_quantity: string;
+  delivered_quantity: string;
+  batch_number: string | null;
+  serial_numbers: string[] | null;
+  condition_notes: string | null;
+}
+
+export interface SraVerificationItem {
+  id: number;
+  sra_item_id: number;
+  item_code: string | null;
+  item_name: string | null;
+  verified_quantity: string;
+  damaged_quantity: string;
+  short_quantity: string;
+  condition: string | null;
+  notes: string | null;
+}
+
+export interface SraVerification {
+  id: number;
+  status: string;
+  discrepancy_summary: string | null;
+  verified_by: UserRef | null;
+  verified_at: string | null;
+  items: SraVerificationItem[];
+}
+
+export interface SraInspectionFinding {
+  finding_type: string;
+  severity: string;
+  description: string | null;
+}
+
+export interface SraInspectionItem {
+  id: number;
+  sra_item_id: number;
+  item_code: string | null;
+  item_name: string | null;
+  inspected_quantity: string;
+  accepted_quantity: string;
+  rejected_quantity: string;
+  quarantined_quantity: string;
+  result: string | null;
+  notes: string | null;
+  findings: SraInspectionFinding[];
+}
+
+export interface SraInspection {
+  id: number;
+  status: string;
+  method: string | null;
+  sample_size: string | null;
+  summary: string | null;
+  inspection_date: string | null;
+  inspector: UserRef | null;
+  items: SraInspectionItem[];
+}
+
+export interface ReceiptAdviceDetail extends ReceiptAdviceSummary {
+  received_by: UserRef | null;
+  verified_at: string | null;
+  cancelled_at: string | null;
+  cancellation_reason: string | null;
+  items: SraItem[];
+  verification: SraVerification | null;
+  inspections: SraInspection[];
+  grns: NamedDocument[];
+  inspection_options: {
+    methods: ValueLabel[];
+    results: ValueLabel[];
+    finding_types: ValueLabel[];
+    severities: ValueLabel[];
+  };
+}
+
+export interface ReceiptAdvicePoLine {
+  id: number;
+  item_id: number;
+  item_code: string | null;
+  item_name: string | null;
+  unit: string | null;
+  ordered_quantity: string;
+  received_quantity: string;
+  remaining_quantity: string;
+  unit_price: string | null;
+}
+
+export interface ReceiptAdvicePoOption {
+  id: number;
+  document_number: string;
+  supplier_id: number | null;
+  delivery_warehouse_id: number | null;
+  status: string;
+  lines: ReceiptAdvicePoLine[];
+}
+
+export interface ReceiptAdviceOptions {
+  warehouses: WarehouseRef[];
+  suppliers: NamedOption[];
+  purchase_orders: ReceiptAdvicePoOption[];
+}
+
+export interface SraInput {
+  purchase_order_id: number;
+  expected_delivery_date?: string;
+  vehicle_number?: string;
+  driver_name?: string;
+  driver_phone?: string;
+  delivery_note_number?: string;
+  items: {
+    purchase_order_item_id: number;
+    expected_quantity: string;
+    delivered_quantity: string;
+    batch_number?: string;
+    serial_numbers?: string[];
+    condition_notes?: string;
+  }[];
+}
+
+export interface VerifyInputItem {
+  sra_item_id: number;
+  verified_quantity: string;
+  damaged_quantity: string;
+  condition?: string;
+  notes?: string;
+}
+
+export interface VerifyInput {
+  discrepancy_summary?: string;
+  items: VerifyInputItem[];
+}
+
+export interface InspectionStartInput {
+  method?: string;
+  sample_size?: string;
+}
+
+export interface InspectionRecordInputItem {
+  sra_item_id: number;
+  inspected_quantity: string;
+  accepted_quantity: string;
+  rejected_quantity: string;
+  quarantined_quantity: string;
+  result?: string;
+  notes?: string;
+  findings?: {
+    finding_type: string;
+    severity: string;
+    description: string;
+  }[];
+}
+
+export interface InspectionRecordInput {
+  method?: string;
+  sample_size?: string;
+  summary?: string;
+  inspection_date?: string;
+  items: InspectionRecordInputItem[];
+}
+
+/* Receiving - GRN */
+
+export interface GoodsReceivedNoteSummary {
+  id: number;
+  document_number: string;
+  status: string;
+  sra: NamedDocument | null;
+  purchase_order: NamedDocument | null;
+  warehouse: WarehouseRef | null;
+  supplier: NamedOption | null;
+  item_count: number;
+  posted_at: string | null;
+  created_at: string | null;
+  can_post: boolean;
+  can_cancel: boolean;
+  can_reverse: boolean;
+}
+
+export interface GoodsReceivedNoteItem {
+  id: number;
+  item_id: number;
+  item_code: string | null;
+  item_name: string | null;
+  unit: string | null;
+  ordered_quantity: string;
+  received_quantity: string;
+  accepted_quantity: string;
+  rejected_quantity: string;
+  unit_cost: string;
+  notes: string | null;
+}
+
+export interface GoodsReceivedNoteDetail extends GoodsReceivedNoteSummary {
+  posted_by: UserRef | null;
+  created_by: UserRef | null;
+  reversal_of: NamedDocument | null;
+  received_date: string | null;
+  items: GoodsReceivedNoteItem[];
+}
+
+export interface GrnSraOption {
+  id: number;
+  document_number: string;
+  purchase_order: NamedDocument | null;
+  warehouse: WarehouseRef | null;
+  supplier: NamedOption | null;
+  status: string;
+  requires_quality_inspection: boolean;
+  has_completed_inspection: boolean;
+  items: { sra_item_id: number; item_code: string | null; item_name: string | null; unit: string | null; delivered_quantity: string }[];
+}
+
+export interface GrnOptions {
+  sras: GrnSraOption[];
+}
+
+/* Receiving - Supplier returns */
+
+export interface SupplierReturnSummary {
+  id: number;
+  document_number: string;
+  status: string;
+  supplier: NamedOption | null;
+  warehouse: WarehouseRef | null;
+  grn: NamedDocument | null;
+  reason: string | null;
+  item_count: number;
+  posted_at: string | null;
+  created_at: string | null;
+  can_post: boolean;
+  can_cancel: boolean;
+}
+
+export interface SupplierReturnItem {
+  id: number;
+  item_id: number;
+  item_code: string | null;
+  item_name: string | null;
+  unit: string | null;
+  quantity: string;
+  unit_cost: string | null;
+  batch_number: string | null;
+  serial_numbers: string[] | null;
+  notes: string | null;
+}
+
+export interface SupplierReturnDetail extends SupplierReturnSummary {
+  return_date: string | null;
+  credit_note_number: string | null;
+  created_by: UserRef | null;
+  posted_by: UserRef | null;
+  items: SupplierReturnItem[];
+}
+
+export interface SupplierReturnGrnOption {
+  id: number;
+  document_number: string;
+  supplier: NamedOption | null;
+  warehouse: WarehouseRef | null;
+  items: {
+    id: number;
+    item_id: number;
+    unit_of_measure_id: number;
+    item_code: string | null;
+    item_name: string | null;
+    unit: string | null;
+    accepted_quantity: string;
+    unit_cost: string | null;
+  }[];
+}
+
+export interface SupplierReturnOptions {
+  warehouses: WarehouseRef[];
+  suppliers: NamedOption[];
+  grns: SupplierReturnGrnOption[];
+}
+
+export interface SupplierReturnInput {
+  supplier_id: number;
+  warehouse_id: number;
+  grn_id?: number;
+  return_date?: string;
+  credit_note_number?: string;
+  reason: string;
+  items: {
+    grn_item_id?: number;
+    item_id: number;
+    unit_of_measure_id: number;
+    quantity: string;
+    unit_cost: string;
+    batch_number?: string;
+    serial_numbers?: string[];
+    notes?: string;
+  }[];
+}
+

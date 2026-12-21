@@ -140,16 +140,22 @@ it('creates an open backorder for quantities that cannot be reserved', function 
         ->and((string) $backorder->outstanding_quantity)->toBe('15.0000');
 });
 
-it('prevents a second open reservation for the same requisition', function () {
+it('does not create duplicate issues when reserve is called twice', function () {
     $context = $this->makeDistributionContext();
     $requisition = $this->makeMaterialRequisition($context, '10.0000');
     $requisition = $this->submitAndApproveRequisition($requisition, $context);
     $service = app(MaterialRequisitionService::class);
 
-    $service->reserve($requisition->refresh(), $context['store_officer']);
+    $first = $service->reserve($requisition->refresh(), $context['store_officer']);
+    $second = $service->reserve($requisition->refresh(), $context['store_officer']);
 
-    expect(fn () => $service->reserve($requisition->refresh(), $context['store_officer']))
-        ->toThrow(DomainException::class, 'An open reservation already exists for this requisition.');
+    expect($first->issues()->count())->toBe(1)
+        ->and($second->issues()->count())->toBe(1)
+        ->and(StockReservation::query()
+            ->where('source_type', $requisition->getMorphClass())
+            ->where('source_id', $requisition->id)
+            ->open()
+            ->count())->toBe(1);
 });
 
 it('releases reservations and cancels backorders when a requisition is cancelled', function () {
@@ -205,20 +211,18 @@ it('deletes draft requisitions but not approved ones', function () {
         ->toThrow(DomainException::class, 'Only draft or returned requisitions can be deleted.');
 });
 
-it('allows an approved requisition without a warehouse to see available destinations and lets only an inventory officer assign one', function () {
+it('auto-reserves the selected quantity when the issuing store is selected, then creates issues after approval', function () {
     $context = $this->makeDistributionContext(stock: '10.0000');
 
     $requisition = $this->makeMaterialRequisition($context, '25.0000', [
         'destination_warehouse_id' => null,
     ]);
-
-    expect($requisition->destination_warehouse_id)->toBeNull();
-
-    $requisition = $this->submitAndApproveRequisition($requisition, $context);
     $service = app(MaterialRequisitionService::class);
 
-    expect(fn () => $service->reserve($requisition->refresh(), $context['store_officer']))
-        ->toThrow(DomainException::class, 'An inventory officer must select a destination warehouse before stock can be reserved.');
+    $service->submit($requisition, $context['requester']);
+
+    expect(fn () => $this->approveDocument($requisition->refresh(), $context['warehouse_manager']))
+        ->toThrow(DomainException::class, 'Select the issuing store before approving this material requisition.');
 
     $destinations = $service->availableDestinationsFor($requisition->refresh(), $context['warehouse_manager']);
 
@@ -232,36 +236,34 @@ it('allows an approved requisition without a warehouse to see available destinat
     expect(fn () => $service->assignDestinationWarehouse($requisition->refresh(), $context['warehouse']->id, $context['requester']))
         ->toThrow(AuthorizationException::class);
 
-    expect(fn () => $service->assignDestinationWarehouse($requisition->refresh(), $context['warehouse']->id, $context['store_officer']))
-        ->toThrow(AuthorizationException::class);
-
-    $assigned = $service->assignDestinationWarehouse(
+    $selected = $service->assignDestinationWarehouse(
         $requisition->refresh(),
         $context['warehouse']->id,
         $context['warehouse_manager'],
     );
 
-    $assigned->refresh()->load(['items', 'destinations', 'issues']);
+    $selected->refresh()->load(['items', 'destinations', 'issues']);
 
-    expect($assigned->destination_warehouse_id)->toBe($context['warehouse']->id)
-        ->and($assigned->status)->toBe(RequisitionStatus::Reserved)
-        ->and($assigned->destinations)->toHaveCount(1)
-        ->and($assigned->destinations->first()->allocated_quantity)->toBe('10.0000')
-        ->and($assigned->items->first()->reserved_quantity)->toBe('10.0000')
-        ->and($assigned->issues)->toHaveCount(1);
+    expect($selected->status)->toBe(RequisitionStatus::Submitted)
+        ->and($selected->destination_warehouse_id)->toBe($context['warehouse']->id)
+        ->and($selected->destinations)->toHaveCount(1)
+        ->and($selected->items->first()->reserved_quantity)->toBe('10.0000')
+        ->and($selected->issues)->toHaveCount(0)
+        ->and(StockReservation::query()
+            ->where('source_type', $selected->getMorphClass())
+            ->where('source_id', $selected->id)
+            ->open()
+            ->count())->toBe(1);
 
-    expect(fn () => $service->reserve($assigned, $context['store_officer']))
-        ->toThrow(DomainException::class, 'An open reservation already exists for this requisition.');
+    $this->approveDocument($selected->refresh(), $context['warehouse_manager']);
 
-    expect(fn () => $service->assignDestinations($assigned->refresh(), [[
-        'warehouse_id' => $context['warehouse']->id,
-        'items' => [[
-            'material_requisition_item_id' => $assigned->items->first()->id,
-            'quantity' => '5',
-        ]],
-    ]], $context['warehouse_manager']))
-        ->toThrow(DomainException::class, sprintf(
-            'Stock has already been reserved from %s for this requisition.',
-            $context['warehouse']->name,
-        ));
+    $reserved = $service->reserve($selected->refresh(), $context['store_officer']);
+
+    expect($reserved->status)->toBe(RequisitionStatus::Approved)
+        ->and($reserved->items->first()->reserved_quantity)->toBe('10.0000')
+        ->and($reserved->issues)->toHaveCount(1);
+
+    $again = $service->reserve($reserved->refresh(), $context['store_officer']);
+
+    expect($again->issues()->count())->toBe(1);
 });

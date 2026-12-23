@@ -34,7 +34,6 @@ class AuthController extends Controller
             $user === null
             || ! Hash::check($credentials['password'], $user->password)
             || ! $user->isActive()
-            || $user->email_verified_at === null
         ) {
             throw ValidationException::withMessages([
                 'email' => ['These credentials are invalid or the account is unavailable.'],

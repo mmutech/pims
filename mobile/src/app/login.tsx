@@ -67,6 +67,7 @@ export default function LoginScreen() {
           <Text style={styles.fieldLabel}>Work email</Text>
           <TextInput
             autoCapitalize="none"
+            autoCorrect={false}
             autoComplete="email"
             keyboardType="email-address"
             placeholder="you@company.com"
@@ -77,6 +78,8 @@ export default function LoginScreen() {
           />
           <Text style={[styles.fieldLabel, styles.passwordLabel]}>Password</Text>
           <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
             autoComplete="password"
             placeholder="Enter your password"
             placeholderTextColor={colors.muted}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Redirect, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -70,6 +71,20 @@ export default function ProfileScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const confirmSignOut = () => {
+    if (busy) return;
+    Alert.alert('Sign out?', 'You will need to sign in again to use PIMS Mobile.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: () => {
+          void handleSignOut();
+        },
+      },
+    ]);
   };
 
   if (loading) {
@@ -175,7 +190,7 @@ export default function ProfileScreen() {
               icon={LogOut}
               title="Sign out"
               subtitle="End your session on this device."
-              onPress={() => void handleSignOut()}
+              onPress={confirmSignOut}
               disabled={busy}
               danger
             />
